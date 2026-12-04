@@ -64,7 +64,7 @@ const categoryCounts = countByCategory(allPosts);
         <div class="hero-footer">
           <div class="hero-meta">
             <time datetime={heroPost.data.pubDate.toISOString()}>
-              {heroPost.data.pubDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+              {heroPost.data.pubDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}
             </time>
             <span class="hero-dot">·</span>
             <span>{heroReadingTime}</span>
@@ -102,7 +102,7 @@ const categoryCounts = countByCategory(allPosts);
                 <div class="post-meta">
                   <div class="meta-left">
                     <time datetime={post.data.pubDate.toISOString()}>
-                      {post.data.pubDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
+                      {post.data.pubDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })}
                     </time>
                     <span class="meta-sep">·</span>
                     <span>{readingTime}</span>

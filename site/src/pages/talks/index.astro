@@ -44,7 +44,7 @@ const latestEvent = (talk: typeof talks[number]) =>
               <span class="talk-dot">·</span>
               <span>
                 {event.url ? <a href={event.url} target="_blank" rel="noopener">{event.name}</a> : event.name}
-                {event.city && `, ${event.city}`}, {event.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                {event.city && `, ${event.city}`}, {event.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}
               </span>
             </>
           )}
@@ -85,7 +85,7 @@ const latestEvent = (talk: typeof talks[number]) =>
               {t.events.map(e => (
                 <li>
                   {e.url ? <a href={e.url} target="_blank" rel="noopener">{e.name}</a> : e.name}
-                  {e.city && `, ${e.city}`} — {e.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                  {e.city && `, ${e.city}`} — {e.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}
                 </li>
               ))}
             </ul>
