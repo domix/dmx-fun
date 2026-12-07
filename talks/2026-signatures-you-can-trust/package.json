@@ -16,14 +16,14 @@
     "demo:play": "asciinema play demo.cast"
   },
   "dependencies": {
-    "@slidev/cli": "53.1.0",
-    "@slidev/types": "53.1.0",
-    "asciinema-player": "3.18.1",
+    "@slidev/cli": "53.2.1",
+    "@slidev/types": "53.2.1",
+    "asciinema-player": "3.19.0",
     "slidev-theme-dmx-fun": "workspace:*",
-    "vue": "3.5.45"
+    "vue": "3.5.47"
   },
   "devDependencies": {
-    "playwright-chromium": "1.65.1",
+    "playwright-chromium": "1.65.2",
     "qrcode": "1.5.4"
   }
 }
