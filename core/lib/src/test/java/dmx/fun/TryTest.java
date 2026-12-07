@@ -849,6 +849,36 @@ class TryTest {
             .isInstanceOf(NullPointerException.class);
     }
 
+    @Test
+    void toResult_withMapper_shouldPropagate_ifMapperThrows() {
+        Try<Integer> t = Try.failure(new RuntimeException("boom"));
+        IllegalStateException thrown = new IllegalStateException("mapper failed");
+
+        assertThatThrownBy(() -> t.toResult(_ -> { throw thrown; }))
+            .isSameAs(thrown);
+    }
+
+    @Test
+    void toResult_withMapper_shouldPropagateFatalRethrownByMapper() {
+        OutOfMemoryError oom = new OutOfMemoryError("simulated");
+        Try<Integer> t = Try.failure(oom);
+
+        assertThatThrownBy(() -> t.toResult(e -> {
+            NonFatal.rethrowIfFatal(e);
+            return "unreachable";
+        })).isSameAs(oom);
+    }
+
+    @Test
+    void toResult_withMapper_shouldNotInvokeMapper_onSuccess() {
+        Result<Integer, String> result = Try.success(42).toResult(_ -> {
+            throw new AssertionError("mapper must not run on success");
+        });
+
+        assertThat(result.isOk()).isTrue();
+        assertThat(result.get()).isEqualTo(42);
+    }
+
     // ---------- mapFailure ----------
 
     @Test

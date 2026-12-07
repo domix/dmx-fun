@@ -817,10 +817,28 @@ public sealed interface Try<Value> permits Try.Success, Try.Failure {
      *     .toResult(e -> "load failed: " + e.getMessage());
      * }</pre>
      *
+     * <p><strong>A throwing {@code errorMapper} propagates.</strong> {@code toResult} is an exit
+     * point, not a pipeline stage: unlike {@link #map}, {@link #mapFailure} and the
+     * {@code recover} family, it does not capture what its function throws. If
+     * {@code errorMapper} throws, the exception or error reaches the caller as-is and no
+     * {@code Result} is produced. This makes the mapper a valid place to let fatal conditions
+     * escape while mapping everything else to a domain error:
+     * <pre>{@code
+     * Result<Config, ConfigError> r = Try.of(this::loadConfig)
+     *     .toResult(e -> {
+     *         NonFatal.rethrowIfFatal(e);
+     *         return ConfigError.unreadable(e);
+     *     });
+     * }</pre>
+     * {@link #rethrowFatal()} placed before {@code toResult} achieves the same without a
+     * block lambda. On {@code Success} the mapper is not invoked.
+     *
      * @param <E>         the error type of the resulting {@code Result}
-     * @param errorMapper a function that maps the failure cause to the error value; must not return {@code null}
+     * @param errorMapper a function that maps the failure cause to the error value; must not return {@code null};
+     *                    anything it throws propagates to the caller
      * @return {@code Ok(value)} on success, or {@code Err(errorMapper.apply(cause))} on failure
      * @throws NullPointerException if {@code errorMapper} is {@code null} or returns {@code null}
+     * @see NonFatal#rethrowIfFatal(Throwable)
      */
     default <E> Result<Value, E> toResult(Function<? super Throwable, ? extends E> errorMapper) {
         Objects.requireNonNull(errorMapper, "errorMapper");
