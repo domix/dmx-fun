@@ -169,6 +169,21 @@ class XmlAdaptersTest {
         }
 
         @Test
+        void failureWithNullMessageFallsBackToClassName() throws Exception {
+            var element = adapter.marshal(Try.failure(new NullPointerException()));
+            assertThat(element).isNotNull();
+            assertThat(element.value).isNull();
+            assertThat(element.error).isEqualTo("NullPointerException");
+        }
+
+        @Test
+        void failureWithNullMessageRoundTripsAsFailure() throws Exception {
+            var result = adapter.unmarshal(adapter.marshal(Try.failure(new NullPointerException())));
+            assertThat(result).isFailure();
+            assertThat(result.getCause().getMessage()).isEqualTo("NullPointerException");
+        }
+
+        @Test
         void nullMarshalsToNull() throws Exception {
             var element = adapter.marshal(null);
             assertThat(element).isNull();
