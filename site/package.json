@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "private": true,
-  "packageManager": "pnpm@11.15.1",
+  "packageManager": "pnpm@11.29.0",
   "scripts": {
     "copy:javadocs": "rm -rf public/javadoc && cp -r ../build/reports/javadoc public/javadoc",
     "predev": "pnpm run copy:javadocs",
@@ -15,8 +15,8 @@
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.6",
-    "@astrojs/rss": "^4.0.19",
-    "astro": "^7.4.12",
-    "astro-expressive-code": "^0.44.3"
+    "@astrojs/rss": "^4.0.20",
+    "astro": "^7.4.14",
+    "astro-expressive-code": "^0.44.4"
   }
 }
