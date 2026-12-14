@@ -1,3 +1,7 @@
 allowBuilds:
   esbuild: true
   sharp: true
+
+# Only install releases at least 7 days old (in minutes), transitive ones included;
+# .github/dependabot.yml applies the same cooldown to its pull requests.
+minimumReleaseAge: 10080

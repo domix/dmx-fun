@@ -2,6 +2,10 @@ packages:
   - theme
   - '*'
 
+# Only install releases at least 7 days old (in minutes), transitive ones included;
+# .github/dependabot.yml applies the same cooldown to its pull requests.
+minimumReleaseAge: 10080
+
 # playwright-chromium downloads its browser in a postinstall script, which pnpm blocks unless allowed here.
 # It is only needed for `pnpm export` (PDF).
 allowBuilds:
