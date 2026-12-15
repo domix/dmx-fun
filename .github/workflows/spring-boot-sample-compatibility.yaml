@@ -17,11 +17,24 @@ on:
       - 'gradle/libs.versions.toml'
       - 'settings.gradle'
       - '.github/workflows/spring-boot-sample-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'samples/spring-boot-sample/**'
+      - 'frameworks/spring-boot/**'
+      - 'frameworks/spring/**'
+      - 'gradle/libs.versions.toml'
+      - 'settings.gradle'
+      - '.github/workflows/spring-boot-sample-compatibility.yaml'
 
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # A network failure in one version must not cancel the others.
+      fail-fast: false
       matrix:
         spring-boot-version: ['3.4.13', '3.5.13', '4.1.2']
     name: Spring Boot ${{ matrix.spring-boot-version }}

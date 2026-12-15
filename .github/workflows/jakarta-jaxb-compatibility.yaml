@@ -16,11 +16,20 @@ on:
     paths:
       - 'serialization/jakarta-jaxb/**'
       - '.github/workflows/jakarta-jaxb-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'serialization/jakarta-jaxb/**'
+      - '.github/workflows/jakarta-jaxb-compatibility.yaml'
 
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # A network failure in one version must not cancel the others.
+      fail-fast: false
       matrix:
         include:
           # Jakarta EE 9 / JSON-B 2.x (Yasson 2.x)

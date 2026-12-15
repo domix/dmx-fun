@@ -14,6 +14,14 @@ on:
       - 'gradle/libs.versions.toml'
       - 'reactor/**'
       - '.github/workflows/reactor-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'gradle/libs.versions.toml'
+      - 'reactor/**'
+      - '.github/workflows/reactor-compatibility.yaml'
 
 jobs:
   test:

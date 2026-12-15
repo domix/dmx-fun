@@ -16,7 +16,15 @@ on:
   pull_request:
     # Run when the spring module or this workflow file is modified.
     paths:
-      - 'frameworks:spring/**'
+      - 'frameworks/spring/**'
+      - 'gradle/libs.versions.toml'
+      - '.github/workflows/spring-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'frameworks/spring/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/spring-compatibility.yaml'
 
@@ -24,6 +32,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # A network failure in one version must not cancel the others.
+      fail-fast: false
       matrix:
         # Covers all actively supported Spring Framework minor release lines.
         # Update this list when a new minor is released or an old one reaches end-of-life.
