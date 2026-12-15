@@ -63,8 +63,11 @@ public final class DmxRetry {
      *
      * <p>Fatal throwables are never captured: if the call fails with one — per
      * {@link NonFatal}, including one reachable through the cause chain or suppressed
-     * exceptions — it is rethrown via {@link NonFatal#rethrowIfFatal(Throwable)}, with the
-     * interrupt flag restored when an {@link InterruptedException} is involved.
+     * exceptions — it is rethrown via {@link NonFatal#rethrowIfFatal(Throwable)}. A fatal
+     * {@link Error} propagates as is. An {@link InterruptedException} does not: it surfaces
+     * as a {@link java.util.concurrent.CompletionException} that carries the original
+     * failure as its cause, with the thread's interrupt flag restored, so a
+     * {@code catch (InterruptedException)} around this call never sees it.
      *
      * @param <V>      the value type
      * @param supplier the operation to execute

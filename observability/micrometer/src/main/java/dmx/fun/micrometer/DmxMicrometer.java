@@ -107,8 +107,11 @@ public final class DmxMicrometer {
      * <p>Fatal throwables are never captured: if the supplier fails with one — per
      * {@link NonFatal}, including one reachable through the cause chain or suppressed
      * exceptions — the {@code failure} outcome, the duration and the exception counter are
-     * recorded first, and then it is rethrown via {@link NonFatal#rethrowIfFatal(Throwable)},
-     * with the interrupt flag restored when an {@link InterruptedException} is involved.
+     * recorded first, and then it is rethrown via {@link NonFatal#rethrowIfFatal(Throwable)}.
+     * A fatal {@link Error} propagates as is. An {@link InterruptedException} does not: it
+     * surfaces as a {@link java.util.concurrent.CompletionException} that carries the
+     * original failure as its cause, with the thread's interrupt flag restored, so a
+     * {@code catch (InterruptedException)} around this call never sees it.
      * The fatal throwable still propagates if recording itself throws — from the
      * {@code exceptionClassifier}, for instance — and it takes precedence over that exception.
      * After a non-fatal result, an exception thrown while recording propagates as is.
