@@ -7,6 +7,7 @@ import dmx.fun.Try;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
 import java.util.Objects;
+import java.util.concurrent.CompletionException;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -69,6 +70,15 @@ public final class DmxRetry {
      * failure as its cause, with the thread's interrupt flag restored, so a
      * {@code catch (InterruptedException)} around this call never sees it.
      *
+     * <p>A fatal throwable also ends the retry at once, whatever the policy says: the
+     * supplier is not invoked again and no wait interval is slept. An interruption is a
+     * request to stop, so it is never treated as a failed attempt. The policy does not see
+     * that attempt either, so it publishes no retry or error event for it.
+     *
+     * <p>An interruption that arrives while the policy waits between attempts is handled
+     * by Resilience4J itself: it stops retrying, keeps the interrupt flag set and reports
+     * the last failed attempt, which comes back as an ordinary {@code Failure}.
+     *
      * @param <V>      the value type
      * @param supplier the operation to execute
      * @return {@code Success(value)} if the call eventually succeeds,
@@ -76,10 +86,46 @@ public final class DmxRetry {
      */
     public <V> Try<V> executeTry(CheckedSupplier<V> supplier) {
         try {
-            return Try.success(retry.executeCheckedSupplier(supplier::get));
+            return Try.success(retry.executeCheckedSupplier(() -> attempt(supplier)));
+        } catch (FatalEscape escape) {
+            throw escape.interruption;
         } catch (Throwable t) {
             NonFatal.rethrowIfFatal(t);
             return Try.failure(t);
+        }
+    }
+
+    /**
+     * Runs one attempt. Resilience4J retries any {@link Exception} the policy accepts, and
+     * {@link NonFatal#rethrowIfFatal(Throwable)} reports an interruption as a
+     * {@link CompletionException}, which the policy would count as a failed attempt. That
+     * exception therefore leaves the retry loop inside an {@link Error}, the one kind of
+     * throwable the loop does not handle. A fatal {@code Error} needs no help: it already
+     * propagates out of the loop.
+     */
+    private static <V> V attempt(CheckedSupplier<V> supplier) throws Throwable {
+        try {
+            return supplier.get();
+        } catch (Throwable t) {
+            try {
+                NonFatal.rethrowIfFatal(t);
+            } catch (CompletionException interruption) {
+                throw new FatalEscape(interruption);
+            }
+            throw t;
+        }
+    }
+
+    /** Carries an interruption out of the Resilience4J retry loop; never leaves this class. */
+    private static final class FatalEscape extends Error {
+
+        private static final long serialVersionUID = 1L;
+
+        private final transient CompletionException interruption;
+
+        private FatalEscape(CompletionException interruption) {
+            super(null, interruption, false, false);
+            this.interruption = interruption;
         }
     }
 
