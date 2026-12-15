@@ -14,6 +14,13 @@ on:
     paths:
       - 'observability/micrometer/**'
       - '.github/workflows/micrometer-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'observability/micrometer/**'
+      - '.github/workflows/micrometer-compatibility.yaml'
 
 jobs:
   test:

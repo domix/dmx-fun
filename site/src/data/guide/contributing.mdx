@@ -139,10 +139,10 @@ that follow explain each one in detail.
 | `publish.yml`                     | push to `main` (stable version)     | Publish to Maven Central + create GH tag    |
 | `publish-snapshot.yml`            | push to `main` (SNAPSHOT version)   | Publish SNAPSHOT to Maven Central           |
 | `pages.yml`                       | push to `main`, manual dispatch     | Build Javadoc + Astro site → GitHub Pages   |
-| `assertj-compatibility.yaml`      | PR touching `assertj/**`            | Matrix: AssertJ 3.21 – 3.27                 |
-| `jackson2-compatibility.yaml`      | PR touching `serialization/jackson2/**`            | Matrix: Jackson 2.14 – 2.23                 |
-| `jackson3-compatibility.yaml`      | PR touching `serialization/jackson3/**`            | Matrix: Jackson 3.0 – 3.3                   |
-| `spring-compatibility.yaml`       | PR touching `spring/**`             | Matrix: Spring 6.0 – 7.0                   |
+| `assertj-compatibility.yaml`      | PR or push to `main` touching `core/assertj/**` | Matrix: AssertJ 3.21 – 3.27                 |
+| `jackson2-compatibility.yaml`     | PR or push to `main` touching `serialization/jackson2/**` | Matrix: Jackson 2.14 – 2.23                 |
+| `jackson3-compatibility.yaml`     | PR or push to `main` touching `serialization/jackson3/**` | Matrix: Jackson 3.0 – 3.3                   |
+| `spring-compatibility.yaml`       | PR or push to `main` touching `frameworks/spring/**` | Matrix: Spring 6.0 – 7.0                   |
 
 ### `gradle.yml` — Main CI
 
@@ -232,6 +232,10 @@ To run a specific version locally:
 
 When you add a new module with an optional peer dependency, create
 `.github/workflows/{module}-compatibility.yaml` following this same pattern.
+Give it both triggers, `pull_request` and `push` to `main`, with the same `paths`: the
+Gradle cache is only saved on `main`, so the run after a merge is what caches every
+version of the matrix for later pull requests. Set `fail-fast: false` so a network
+failure in one version does not cancel the others.
 See step 6 of the [Adding a New Module](./module-conventions) guide for details.
 
 ---

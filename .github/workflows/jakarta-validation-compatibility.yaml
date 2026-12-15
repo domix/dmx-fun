@@ -13,6 +13,14 @@ on:
       - 'serialization/jakarta-validation/**'
       - 'gradle/libs.versions.toml'
       - '.github/workflows/jakarta-validation-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'serialization/jakarta-validation/**'
+      - 'gradle/libs.versions.toml'
+      - '.github/workflows/jakarta-validation-compatibility.yaml'
 
 jobs:
   test:
