@@ -1,5 +1,5 @@
 ---
-fileName: 'fun-spring/build.gradle'
+fileName: 'frameworks/spring/build.gradle'
 ---
 
 ```groovy
@@ -8,7 +8,7 @@ plugins {
 }
 
 dependencies {
-    api project(':lib')
+    api project(':core:lib')
     compileOnly libs.spring.context                              // optional peer dep
     testImplementation "org.springframework:spring-context:${findProperty('springVersion') ?: libs.versions.spring.get()}"
 }

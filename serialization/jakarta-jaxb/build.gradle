@@ -7,7 +7,7 @@ plugins {
 }
 
 // Versions: overridable for CI compatibility matrix.
-//   ./gradlew :jakarta-jaxb:test -PjakartaJsonbVersion=2.0.0 -PyassonVersion=2.0.4
+//   ./gradlew :serialization:jakarta-jaxb:test -PjakartaJsonbVersion=2.0.0 -PyassonVersion=2.0.4
 //                                 -PjakartaJaxbVersion=3.0.1 -PjaxbImplVersion=3.0.2
 def jakartaJsonbVersion = findProperty('jakartaJsonbVersion') ?: libs.versions.jakartaJsonb.get()
 def jakartaJaxbVersion  = findProperty('jakartaJaxbVersion')  ?: libs.versions.jakartaJaxb.get()

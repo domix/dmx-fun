@@ -7,10 +7,10 @@ fileName: 'terminal'
 ./gradlew test
 
 # Run tests for a specific module
-./gradlew :lib:test
+./gradlew :core:lib:test
 ./gradlew :serialization:jackson2:test
-./gradlew :assertj:test
+./gradlew :core:assertj:test
 
 # Run a single test class
-./gradlew :lib:test --tests "dmx.fun.OptionTest"
+./gradlew :core:lib:test --tests "dmx.fun.OptionTest"
 ```

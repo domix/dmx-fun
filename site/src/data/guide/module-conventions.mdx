@@ -46,8 +46,11 @@ Key rules:
 
 ### 2. Register in `settings.gradle`
 
+Modules live in a group directory (`core`, `serialization`, `observability`, `resilience`,
+`protocols`, `frameworks`), and the group is part of the project path:
+
 ```groovy
-include('fun-spring')
+include('frameworks:spring')
 ```
 
 ### 3. Register in the root `moduleMap`
@@ -60,12 +63,12 @@ are needed.
 ```groovy
 // build.gradle (root)
 def moduleMap = [
-    ':lib'          : 'dmx.fun',
-    ':assertj'      : 'dmx.fun.assertj',
-    ':serialization:jackson2'      : 'dmx.fun.jackson2',
-    ':serialization:jackson3'      : 'dmx.fun.jackson3',
-    ':spring'       : 'dmx.fun.spring',
-    ':fun-newmod'   : 'dmx.fun.newmod',   // ← add this line
+    ':core:lib'                : 'dmx.fun',
+    ':core:assertj'            : 'dmx.fun.assertj',
+    ':serialization:jackson2'  : 'dmx.fun.jackson2',
+    ':serialization:jackson3'  : 'dmx.fun.jackson3',
+    ':frameworks:spring'       : 'dmx.fun.spring',
+    ':frameworks:newmod'       : 'dmx.fun.newmod',   // ← add this line
 ]
 ```
 
@@ -121,9 +124,9 @@ Four workflow files reference module paths — update all of them:
 If the module has an optional peer dependency, create `.github/workflows/{module}-compatibility.yaml`
 following the pattern of `jackson2-compatibility.yaml`:
 
-- Trigger: PR touching `{module}/**` or the workflow file
+- Trigger: PR touching `{group}/{module}/**` or the workflow file
 - Matrix: one entry per supported version of the peer dependency
-- Run: `./gradlew :{module}:test -P{module}Version={version}`
+- Run: `./gradlew :{group}:{module}:test -P{module}Version={version}`
 
 ### 7. Write a `README.md` in the module root
 

@@ -6,7 +6,7 @@ plugins {
 }
 
 // Micrometer Tracing version: overridable for CI compatibility matrix.
-//   ./gradlew :tracing:test -PmicrometerTracingVersion=1.6.5
+//   ./gradlew :observability:tracing:test -PmicrometerTracingVersion=1.6.5
 def micrometerTracingVersion = findProperty('micrometerTracingVersion') ?: libs.versions.micrometerTracing.get()
 
 dependencies {

@@ -8,11 +8,11 @@ plugins {
 }
 
 // Jakarta Validation API version: overridable for CI compatibility matrix.
-//   ./gradlew :jakarta-validation:test -PjakartaValidationVersion=4.0.0
+//   ./gradlew :serialization:jakarta-validation:test -PjakartaValidationVersion=4.0.0
 def jakartaValidationVersion = findProperty('jakartaValidationVersion') ?: libs.versions.jakartaValidation.get()
 
 // Hibernate Validator version: overridable for CI compatibility matrix.
-//   ./gradlew :jakarta-validation:test -PhibernateValidatorVersion=9.0.1.Final
+//   ./gradlew :serialization:jakarta-validation:test -PhibernateValidatorVersion=9.0.1.Final
 def hibernateValidatorVersion = findProperty('hibernateValidatorVersion') ?: libs.versions.hibernateValidator.get()
 
 dependencies {

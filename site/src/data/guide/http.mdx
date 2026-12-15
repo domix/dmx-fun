@@ -24,7 +24,7 @@ result
     .peekError(err -> log.warn("HTTP call failed: {}", err));
 ```
 
-The module has **no external dependencies** — it depends only on `:lib` and the
+The module has **no external dependencies** — it depends only on `:core:lib` and the
 JDK's `java.net.http` module (available since Java 11).
 
 ## Adding the dependency

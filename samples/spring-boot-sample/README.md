@@ -25,7 +25,7 @@ documentation-by-code.
 **Prerequisites:** Docker (for PostgreSQL via Docker Compose).
 
 ```bash
-./gradlew :spring-boot-sample:bootRun
+./gradlew :samples:spring-boot-sample:bootRun
 ```
 
 Spring Boot's Docker Compose support starts the `docker-compose.yml` automatically.
@@ -62,10 +62,10 @@ Tests use Testcontainers (PostgreSQL 16) — no manual Docker Compose needed.
 
 ```bash
 # Default version (from version catalog)
-./gradlew :spring-boot-sample:test
+./gradlew :samples:spring-boot-sample:test
 
 # Test against a specific Spring Boot version
-./gradlew :spring-boot-sample:test -PspringBootVersion=3.4.13
+./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.4.13
 ```
 
 ## Key design choices
