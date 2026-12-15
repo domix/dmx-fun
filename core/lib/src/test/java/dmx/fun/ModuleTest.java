@@ -16,8 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Validates the JPMS module descriptor for {@code dmx.fun}.
  *
  * <p>Uses {@link ModuleFinder} to inspect the compiled {@code module-info.class}
- * directly from the build output, so these tests work regardless of whether
+ * directly from the build output, so the descriptor tests work regardless of whether
  * the test suite itself runs on the module path or the classpath.
+ * {@link #tests_runInNamedModule()} pins that it does run on the module path.
  */
 class ModuleTest {
 
@@ -30,6 +31,13 @@ class ModuleTest {
         Optional<ModuleReference> ref = finder.find(MODULE_NAME);
         assertTrue(ref.isPresent(), "Module '" + MODULE_NAME + "' not found in " + classes.toAbsolutePath());
         return ref.get().descriptor();
+    }
+
+    @Test
+    void tests_runInNamedModule() {
+        // Guards the jpmsTest wiring of the dmx-fun.java-module plugin: without it the tests
+        // still pass, silently, on the classpath.
+        assertEquals(MODULE_NAME, Try.class.getModule().getName());
     }
 
     @Test
