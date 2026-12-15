@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-15
+
+A maintenance release about fatal errors and interruptions at the integration borders. The
+adapters that capture a failure as a `Try` now let the JVM's fatal conditions through, an
+interrupted call is no longer retried, and the thread's interrupt flag survives every wrap. Two
+of these are behaviour changes; read "Changed" before upgrading.
+
+### Changed
+
+- **`fun-resilience4j`, `fun-micrometer`: fatal throwables are rethrown, not captured** (#614,
+  #633). `executeTry` / `executeResult` on `DmxRetry`, `DmxCircuitBreaker`, `DmxBulkhead` and
+  `DmxRateLimiter`, and `DmxMicrometer.recordTry` / `recordResult`, used to return a fatal
+  throwable as a `Failure`. They now go through `NonFatal.rethrowIfFatal`: a
+  `VirtualMachineError` or `LinkageError` propagates as is, and an `InterruptedException`
+  surfaces as a `CompletionException` (the original failure is its cause) with the interrupt
+  flag restored. `recordTry` records the `failure` outcome, the duration and the exception
+  counter before rethrowing; if the exception classifier itself throws, the counter is skipped
+  and the fatal throwable still propagates. Code that inspected a `Failure` for these throwables
+  will now see them propagate.
+- **`DmxRetry` stops retrying when a call is interrupted** (#650, #653). Resilience4J treats an
+  `InterruptedException` as a failed attempt, so the supplier ran again and the policy slept
+  between attempts. An interruption thrown by the supplier, directly, through its cause chain or
+  as a suppressed exception, now ends the retry on that attempt. The policy publishes no retry
+  or error event for it.
+- **Resilience4J 2.0.x is no longer supported; 2.1.0 is the minimum** (#653). When a thread is
+  interrupted while a retry policy waits between attempts, 2.0.x reports a
+  `NullPointerException` and clears the interrupt flag. The compatibility matrix now covers
+  2.1.0 to 2.4.0.
+
+### Added
+
+- **`fun-jakarta-jaxb`: `NonEmptyListXmlAdapter`** (#578, #648). A `NonEmptyList` field marshals
+  to one repeated `<item>` child per element, head first. It is registered in
+  `DmxFunXmlAdapters.all()`, which now returns five adapters. An element without `<item>`
+  children is rejected; with the default `Unmarshaller` that leaves the field `null`, and a
+  `ValidationEventHandler` that returns `false` turns it into an `UnmarshalException`.
+
+### Fixed
+
+- **Interrupt flag on unwrap** (#539, #633). `Lazy.get()` and the `executeResultTyped` methods of
+  the Resilience4J adapters restore the thread's interrupt flag before wrapping a checked
+  exception that is, or was caused by, an `InterruptedException`. The exceptions they throw are
+  unchanged.
+- **`TryXmlAdapter`** writes the cause's simple class name when a failure has no message, as
+  `TryJsonbAdapter` does. Such a failure used to marshal to an empty element and come back as
+  "Missing both `<value>` and `<error>`" (#641).
+
+### Documentation
+
+- **`Try.toResult(errorMapper)`** documents, and tests pin, that an exception thrown by the mapper
+  propagates to the caller, which makes the mapper a valid place to call
+  `NonFatal.rethrowIfFatal` (#536, #637).
+- **`Resource` and `ReactorFun`** document where to apply `rethrowFatal()`, since neither has a
+  rethrow point of its own (#539, #633).
+- **Site** — blog `og:url` includes the base path and dates render in UTC (#543, #635); each page
+  emits one set of Open Graph and Twitter tags (#636, #652); Gradle commands across the guides
+  use the current project paths (#655, #658).
+
 ## [0.3.0] - 2026-11-21
 
 Two Jackson lines. Spring Boot 4 and Spring Framework 7 default to Jackson 3, so dmx-fun now
@@ -743,7 +801,8 @@ Initial development: `Result`, `Try`, `Option`, and `Tuple2` types; interoperabi
 between all four types; monadic laws test suite (Spock); Java 24 toolchain; Maven
 Central publication setup.
 
-[Unreleased]: https://github.com/domix/dmx-fun/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/domix/dmx-fun/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/domix/dmx-fun/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/domix/dmx-fun/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/domix/dmx-fun/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/domix/dmx-fun/compare/v0.0.15...v0.1.0

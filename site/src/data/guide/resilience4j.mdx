@@ -60,8 +60,9 @@ Executes a supplier through a retry policy. On every attempt that throws, Resili
 waits and retries according to the `RetryConfig`. The adapter captures the final outcome
 as a `Try` or `Result` so your code stays exception-free.
 
-An interruption ends the retry. If an attempt fails with an `InterruptedException`, directly
-or through its cause chain, the supplier is not invoked again and no wait interval is slept:
+An interruption ends the retry. If an attempt fails with an `InterruptedException`, directly,
+through its cause chain or as a suppressed exception, the supplier is not invoked again and no
+wait interval is slept:
 the call throws a `CompletionException` carrying the original failure, with the thread's
 interrupt flag set. If the interruption arrives while the policy waits between attempts,
 Resilience4J stops retrying, keeps the flag set, and the last failed attempt comes back as
