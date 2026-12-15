@@ -157,7 +157,7 @@ Runs only on pull requests — not on push to `main`.
 
 Runs only on pull requests — not on push to `main`.
 
-**What it does**: runs `:assertj:test` for each AssertJ version in the matrix:
+**What it does**: runs `:core:assertj:test` for each AssertJ version in the matrix:
 
 | AssertJ version | Status |
 |-----------------|--------|
@@ -171,7 +171,7 @@ Runs only on pull requests — not on push to `main`.
 
 **Local equivalent**:
 ```bash
-./gradlew :assertj:test -PassertjVersion=3.25.3
+./gradlew :core:assertj:test -PassertjVersion=3.25.3
 ```
 
 **Secrets required**: none.
@@ -189,7 +189,7 @@ Runs only on pull requests — not on push to `main`.
 This matrix catches regressions against different Boot release lines before they reach `main`.
 Boot 4.x aligns with Spring Framework 7.x, which is the baseline this project targets.
 
-**What it does**: runs `:spring-boot:test` for each Spring Boot version in the matrix:
+**What it does**: runs `:frameworks:spring-boot:test` for each Spring Boot version in the matrix:
 
 | Spring Boot version | Status |
 |---------------------|--------|
@@ -200,7 +200,7 @@ Boot 4.x aligns with Spring Framework 7.x, which is the baseline this project ta
 
 **Local equivalent**:
 ```bash
-./gradlew :spring-boot:test -PspringBootVersion=4.1.2
+./gradlew :frameworks:spring-boot:test -PspringBootVersion=4.1.2
 ```
 
 **Secrets required**: none.
@@ -230,7 +230,7 @@ controller → service → database via Testcontainers.
 
 **Local equivalent**:
 ```bash
-./gradlew :spring-boot-sample:test -PspringBootVersion=3.4.13
+./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.4.13
 ```
 
 **Secrets required**: none.

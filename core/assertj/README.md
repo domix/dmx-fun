@@ -188,5 +188,5 @@ request that touches the `assertj/` module:
 To run the tests locally against a specific version:
 
 ```bash
-./gradlew :assertj:test -PassertjVersion=3.25.3
+./gradlew :core:assertj:test -PassertjVersion=3.25.3
 ```

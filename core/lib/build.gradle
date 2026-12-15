@@ -1,6 +1,6 @@
 // ── Core library module ───────────────────────────────────────────────────────
 // The dmx.fun module is the only artifact that end users must always declare.
-// All other modules (assertj, jackson, spring, …) depend on it via `api project(':lib')`.
+// All other modules (assertj, jackson, spring, …) depend on it via `api project(':core:lib')`.
 plugins {
     id 'dmx-fun.java-module'
 }
