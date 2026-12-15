@@ -23,12 +23,14 @@ of these are behaviour changes; read "Changed" before upgrading.
   `VirtualMachineError` or `LinkageError` propagates as is, and an `InterruptedException`
   surfaces as a `CompletionException` (the original failure is its cause) with the interrupt
   flag restored. `recordTry` records the `failure` outcome, the duration and the exception
-  counter before rethrowing. Code that inspected a `Failure` for these throwables will now see
-  them propagate.
+  counter before rethrowing; if the exception classifier itself throws, the counter is skipped
+  and the fatal throwable still propagates. Code that inspected a `Failure` for these throwables
+  will now see them propagate.
 - **`DmxRetry` stops retrying when a call is interrupted** (#650, #653). Resilience4J treats an
   `InterruptedException` as a failed attempt, so the supplier ran again and the policy slept
-  between attempts. An interruption thrown by the supplier, directly or through its cause chain,
-  now ends the retry on that attempt. The policy publishes no retry or error event for it.
+  between attempts. An interruption thrown by the supplier, directly, through its cause chain or
+  as a suppressed exception, now ends the retry on that attempt. The policy publishes no retry
+  or error event for it.
 - **Resilience4J 2.0.x is no longer supported; 2.1.0 is the minimum** (#653). When a thread is
   interrupted while a retry policy waits between attempts, 2.0.x reports a
   `NullPointerException` and clears the interrupt flag. The compatibility matrix now covers

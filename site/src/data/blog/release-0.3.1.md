@@ -59,7 +59,8 @@ three attempts, an interrupted supplier ran three times, and the policy slept be
 before anything noticed the request to stop.
 
 `DmxRetry` now ends the retry on the attempt that was interrupted, whether the interruption is
-the exception itself or sits in its cause chain. Ordinary exceptions are retried as before.
+the exception itself, sits in its cause chain or is one of its suppressed exceptions. Exceptions
+that carry no interruption are retried as before.
 
 ---
 
