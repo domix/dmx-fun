@@ -1,6 +1,6 @@
 ---
 title: "Jakarta JSON-B + JAXB Integration — Developer Guide"
-description: "How to use fun-jakarta-jaxb: JsonbAdapter implementations for all dmx-fun types (JSON-B), and XmlAdapter implementations for Option, Result, Try, and Either (JAXB)."
+description: "How to use fun-jakarta-jaxb: JsonbAdapter implementations for all dmx-fun types (JSON-B), and XmlAdapter implementations for Option, Result, Try, Either, and NonEmptyList (JAXB)."
 order: 20
 h1: "Jakarta JSON-B + JAXB Integration"
 ---
@@ -115,6 +115,9 @@ public class UserRecord {
 
     @XmlJavaTypeAdapter(EitherXmlAdapter.class)
     public Either<String, String> decision;
+
+    @XmlJavaTypeAdapter(NonEmptyListXmlAdapter.class)
+    public NonEmptyList<String> tags;
 }
 ```
 
@@ -126,6 +129,18 @@ public class UserRecord {
 | `Result<V,E>` | `<f><ok>v</ok></f>` | `<f><err>e</err></f>` |
 | `Try<V>` | `<f><value>v</value></f>` | `<f><error>msg</error></f>` |
 | `Either<L,R>` | `<f><right>r</right></f>` | `<f><left>l</left></f>` |
+| `NonEmptyList<T>` | `<f><item>a</item><item>b</item></f>` | — |
+
+`NonEmptyListXmlAdapter` rejects an element with no `<item>` children, such as
+`<tags/>`, with an `IllegalArgumentException`. JAXB reports that exception as a
+validation event, and the default `Unmarshaller` goes on and leaves the field
+`null`. To make such input fail instead, set an event handler that returns `false`:
+
+```java
+Unmarshaller unmarshaller = context.createUnmarshaller();
+unmarshaller.setEventHandler(event -> false);
+// <record><tags/></record> now throws UnmarshalException
+```
 
 All string values are serialised as `String.valueOf(v)`. Deserialisation returns
 the string representation as-is; for typed deserialization in a full Jakarta EE

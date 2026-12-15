@@ -83,7 +83,8 @@ const categoryCounts = countByCategory(allPostsForCounts);
                           {post.data.pubDate.toLocaleDateString('en-US', {
                               year: 'numeric',
                               month: 'long',
-                              day: 'numeric'
+                              day: 'numeric',
+                              timeZone: 'UTC'
                           })}
                       </time>
                       <span class="meta-separator">•</span>

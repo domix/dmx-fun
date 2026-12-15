@@ -11,6 +11,9 @@ updates:
       - "site"
     commit-message:
       prefix: "chore(deps)"
+    cooldown:
+      # matches minimumReleaseAge in the pnpm-workspace.yaml files
+      default-days: 7
     groups:
       site-minor-patch:
         patterns:
@@ -31,6 +34,9 @@ updates:
       - "documentation"
     commit-message:
       prefix: "chore(deps)"
+    cooldown:
+      # matches minimumReleaseAge in the pnpm-workspace.yaml files
+      default-days: 7
     groups:
       talks-minor-patch:
         patterns:
