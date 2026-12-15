@@ -20,7 +20,14 @@ import org.jspecify.annotations.Nullable;
  * }</pre>
  *
  * <p>An element without any {@code <item>} child cannot be unmarshalled, since a
- * {@link NonEmptyList} always holds at least one element.
+ * {@link NonEmptyList} always holds at least one element. The adapter throws
+ * {@link IllegalArgumentException}, but JAXB reports an adapter exception as a
+ * validation event, and the default {@link jakarta.xml.bind.Unmarshaller} goes on
+ * and leaves the field {@code null}. To make such input fail, set a
+ * {@link jakarta.xml.bind.ValidationEventHandler} that returns {@code false}:
+ * <pre>{@code
+ * unmarshaller.setEventHandler(event -> false);
+ * }</pre>
  *
  * <p>Usage:
  * <pre>{@code

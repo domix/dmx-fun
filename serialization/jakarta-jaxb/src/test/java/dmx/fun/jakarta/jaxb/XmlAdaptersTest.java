@@ -6,6 +6,7 @@ import dmx.fun.Option;
 import dmx.fun.Result;
 import dmx.fun.Try;
 import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.UnmarshalException;
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlRootElement;
@@ -391,6 +392,16 @@ class XmlAdaptersTest {
 
             assertThat(back.tags).isNull();
             assertThat(errors).anySatisfy(message -> assertThat(message).contains("NonEmptyList"));
+        }
+
+        @Test
+        void emptyListElementThrowsWhenEventHandlerStops() throws Exception {
+            var unmarshaller = JAXBContext.newInstance(TagsRecord.class).createUnmarshaller();
+            unmarshaller.setEventHandler(event -> false);
+
+            assertThatThrownBy(() -> unmarshaller.unmarshal(new StringReader("<record><tags/></record>")))
+                .isInstanceOf(UnmarshalException.class)
+                .hasRootCauseInstanceOf(IllegalArgumentException.class);
         }
     }
 }

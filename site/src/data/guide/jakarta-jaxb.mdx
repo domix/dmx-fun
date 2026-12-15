@@ -131,6 +131,17 @@ public class UserRecord {
 | `Either<L,R>` | `<f><right>r</right></f>` | `<f><left>l</left></f>` |
 | `NonEmptyList<T>` | `<f><item>a</item><item>b</item></f>` | — |
 
+`NonEmptyListXmlAdapter` rejects an element with no `<item>` children, such as
+`<tags/>`, with an `IllegalArgumentException`. JAXB reports that exception as a
+validation event, and the default `Unmarshaller` goes on and leaves the field
+`null`. To make such input fail instead, set an event handler that returns `false`:
+
+```java
+Unmarshaller unmarshaller = context.createUnmarshaller();
+unmarshaller.setEventHandler(event -> false);
+// <record><tags/></record> now throws UnmarshalException
+```
+
 All string values are serialised as `String.valueOf(v)`. Deserialisation returns
 the string representation as-is; for typed deserialization in a full Jakarta EE
 context, wrap the adapted field in a richer enclosing type with `@XmlJavaTypeAdapter`
