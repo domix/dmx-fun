@@ -30,6 +30,8 @@ jpmsTest {
     moduleName   = 'dmx.fun.jackson3'
     extraModules = ['dmx.fun.assertj']
     extraReads   = ['dmx.fun.assertj']
+    runtimeReads = ['org.assertj.core']
+    extraOpens   = ['tools.jackson.databind']
 }
 
 // assertj-core is on the classpath (unnamed module) at compile time but dmx.fun.assertj

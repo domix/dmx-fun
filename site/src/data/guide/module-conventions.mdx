@@ -91,6 +91,8 @@ jpmsTest {
     moduleName   = 'dmx.fun.newmod'
     extraModules = ['java.sql']            // added to --add-modules
     extraReads   = ['java.sql']            // generates --add-reads moduleName=X
+    runtimeReads = ['org.assertj.core']    // same, only for the test JVM
+    classpathOnly = ['org.testcontainers'] // groups kept off the test module path
     extraOpens   = ['ALL-UNNAMED',         // plain string → opens module's root package to target
                     'spring.core',         //   (--add-opens moduleName/moduleName=target)
                     'dmx.fun.x=spring.tx'] // 'pkg=target' form → opens pkg to target
@@ -102,12 +104,18 @@ jpmsTest {
 | `moduleName`  | `String`       | yes      | JPMS module name (`dmx.fun.*`)                               |
 | `extraModules`| `List<String>` | no       | Extra `--add-modules` entries added at both compile and runtime |
 | `extraReads`  | `List<String>` | no       | Extra `--add-reads moduleName=X` entries                     |
-| `extraOpens`  | `List<String>` | no       | Plain string: `--add-opens moduleName/moduleName=target` (root package only). `'pkg=target'` form: `--add-opens moduleName/pkg=target` (named subpackage). Malformed `'pkg=target'` entries (empty package or target) throw a `GradleException` at configuration time. |
+| `runtimeReads` | `List<String>` | no      | Like `extraReads`, but only for the test JVM. Needed for modules that are not on the module path when the tests are compiled. |
+| `classpathOnly` | `List<String>` | no     | Dependency groups to leave on the classpath, e.g. jars that share a package and cannot be modules together |
+| `extraOpens`  | `List<String>` | no       | Plain string: `--add-opens moduleName/moduleName=target` (root package only). `'pkg=target'` form: `--add-opens moduleName/pkg=target` (named subpackage). Malformed `'pkg=target'` entries (empty package or target) throw a `GradleException` when the tests run. |
 
 > **`testRuntimeOnly` dependencies**: the `test` task builds the module-path from
-> `runtimeClasspath`, so `testRuntimeOnly` entries (e.g. a JDBC driver declared as
+> `testRuntimeClasspath`, so `testRuntimeOnly` entries (e.g. a JDBC driver declared as
 > `testRuntimeOnly libs.postgresql`) are correctly visible to the JVM at test time.
 > No extra `jpmsTest` configuration is needed for runtime-only dependencies.
+
+Every package with tests is opened to JUnit (`--add-opens moduleName/pkg=ALL-UNNAMED`)
+automatically. Use `extraOpens` only for frameworks that reflect into the module, such as Spring
+or Jackson.
 
 ### 5. Expand CI path triggers
 

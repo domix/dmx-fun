@@ -35,6 +35,7 @@ jpmsTest {
     extraModules = ['jakarta.transaction', 'jakarta.interceptor', 'jakarta.cdi',
                     'dmx.fun.assertj']
     extraReads   = ['dmx.fun.assertj']
+    runtimeReads = ['org.assertj.core']
 }
 
 tasks.named('compileTestJava') {

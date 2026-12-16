@@ -58,6 +58,9 @@ jpmsTest {
     moduleName   = 'dmx.fun.spring'
     extraModules = ['java.sql', 'dmx.fun.assertj', 'org.aspectj.weaver']
     extraReads   = ['java.sql', 'dmx.fun.assertj']
+    runtimeReads = ['org.assertj.core']
+    // Two Testcontainers jars share a package, which the module path rejects.
+    classpathOnly = ['org.testcontainers']
     extraOpens   = ['ALL-UNNAMED', 'spring.core', 'spring.beans', 'spring.context', 'spring.aop']
 }
 
