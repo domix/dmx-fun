@@ -12,8 +12,8 @@
   --dmx-text-2: #586069;
   --dmx-ok: #0366d6;          /* success track: Ok, Right, Some */
   --dmx-err: #9a6700;         /* failure track: Err, Left, None */
-  --dmx-indigo: #6366f1;      /* section-title gradient end only */
-  --dmx-gradient-title: linear-gradient(135deg, var(--dmx-ok), var(--dmx-indigo));
+  --dmx-indigo: #6366f1;      /* section-title gradient end only; site: --color-accent */
+  --dmx-gradient-title: linear-gradient(135deg, var(--dmx-ok), var(--dmx-indigo)); /* site: --gradient-title */
 }
 
 html.dark {
