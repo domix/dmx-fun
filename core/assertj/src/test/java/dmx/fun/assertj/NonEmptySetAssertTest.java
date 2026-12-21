@@ -77,6 +77,13 @@ class NonEmptySetAssertTest {
     }
 
     @Test
+    void containsExactlyInAnyOrder_shouldFail_whenARepeatedElementHidesAMissingOne() {
+        assertThatThrownBy(() -> assertThat(ABC).containsExactlyInAnyOrder("a", "a", "b"))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("exactly [a, a, b]");
+    }
+
+    @Test
     void isFluent_shouldChain() {
         assertThat(ABC).hasHead("a").hasSize(3).contains("b").containsExactlyInAnyOrder("a", "b", "c");
     }
