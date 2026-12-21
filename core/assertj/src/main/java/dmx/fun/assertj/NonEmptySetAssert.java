@@ -3,6 +3,7 @@ package dmx.fun.assertj;
 import dmx.fun.NonEmptySet;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.NullMarked;
@@ -87,7 +88,7 @@ public final class NonEmptySetAssert<T> extends AbstractDmxFunAssert<NonEmptySet
         Objects.requireNonNull(elements, "elements must not be null");
         isNotNull();
         List<T> expected = Arrays.asList(elements);
-        if (actual.size() != expected.size() || !actual.toSet().containsAll(expected)) {
+        if (actual.size() != expected.size() || !actual.toSet().equals(new HashSet<>(expected))) {
             throw buildError("Expected NonEmptySet to contain exactly %s in any order but was %s",
                 expected, actual.toSet());
         }
