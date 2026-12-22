@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that wraps a checked exception in an unchecked one, and it never rethrows. `Lazy` and
   `fun-resilience4j` now use it instead of their own copies; they behave as before.
 
+### Changed
+
+- **Supported Spring lines are now those that support Java 25** (#657), the version dmx-fun
+  requires: Spring Framework 6.2, 7.0 and 7.1, and Spring Boot 3.5, 4.0, 4.1 and 4.2. Spring
+  Framework 6.0 and 6.1 and Spring Boot 3.3 and 3.4 are no longer tested or supported. Spring
+  Framework 7.1 and Spring Boot 4.0 and 4.2 are new in the compatibility matrices, and each Spring
+  Boot version is now tested with the Spring Framework version it manages.
+
 ### Fixed
 
 - **`fun-spring`, `fun-quarkus`: the transaction interceptors no longer hide an interruption**

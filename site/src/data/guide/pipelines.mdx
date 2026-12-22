@@ -19,8 +19,8 @@ All CI/CD is handled by GitHub Actions. The workflows live in `.github/workflows
 | `jackson2-compatibility.yaml` | PR touching `serialization/jackson2/**`               | Matrix test against Jackson 2.14.x – 2.23.x                             |
 | `jackson3-compatibility.yaml` | PR touching `serialization/jackson3/**`               | Matrix test against Jackson 3.0.x – 3.3.x                               |
 | `assertj-compatibility.yaml`             | PR touching `assertj/**`                           | Matrix test against AssertJ 3.21.x – 3.27.x                              |
-| `spring-boot-compatibility.yaml`         | PR touching `spring-boot/**` or `spring/**`        | Matrix test of `fun-spring-boot` against Spring Boot 3.3.x – 4.1.x       |
-| `spring-boot-sample-compatibility.yaml`  | PR touching `spring-boot-sample/**` or `spring/**` | Matrix test of the Spring Boot sample app against Boot 3.4.x – 4.1.x     |
+| `spring-boot-compatibility.yaml`         | PR touching `spring-boot/**` or `spring/**`        | Matrix test of `fun-spring-boot` against Spring Boot 3.5.x – 4.2.x       |
+| `spring-boot-sample-compatibility.yaml`  | PR touching `spring-boot-sample/**` or `spring/**` | Matrix test of the Spring Boot sample app against Boot 3.5.x – 4.2.x     |
 | `pages.yml`                              | push to `main`                                     | Build and deploy the documentation site to GitHub Pages                   |
 
 ---
@@ -187,20 +187,21 @@ Runs only on pull requests — not on push to `main`.
 
 `fun-spring-boot` declares Spring Boot as `compileOnly`, so users bring their own version.
 This matrix catches regressions against different Boot release lines before they reach `main`.
-Boot 4.x aligns with Spring Framework 7.x, which is the baseline this project targets.
+The matrix has every Boot line that supports Java 25, and the tests run with the Spring
+Framework version that each one manages.
 
 **What it does**: runs `:frameworks:spring-boot:test` for each Spring Boot version in the matrix:
 
 | Spring Boot version | Status |
 |---------------------|--------|
-| 3.3.13              | tested |
-| 3.4.13              | tested |
-| 3.5.13              | tested |
-| 4.1.2               | tested |
+| 3.5.16              | tested |
+| 4.0.11              | tested |
+| 4.1.4               | tested |
+| 4.2.1               | tested |
 
 **Local equivalent**:
 ```bash
-./gradlew :frameworks:spring-boot:test -PspringBootVersion=4.1.2
+./gradlew :frameworks:spring-boot:test -PspringBootVersion=4.2.1
 ```
 
 **Secrets required**: none.
@@ -215,22 +216,21 @@ or the workflow file itself.
 
 Runs only on pull requests — not on push to `main`.
 
-Mirrors the matrix used in `spring-boot-compatibility.yaml` for the Spring Boot versions,
-but scoped to Boot 3.4+ only — the sample requires Spring Boot's Docker Compose support,
-which was introduced in 3.1 and stabilised in 3.4. It tests the full end-to-end stack:
+Uses the same Spring Boot versions as `spring-boot-compatibility.yaml`. It tests the full end-to-end stack:
 controller → service → database via Testcontainers.
 
 **What it does**: runs `:spring-boot-sample:test` for each Spring Boot version in the matrix:
 
 | Spring Boot version | Status |
 |---------------------|--------|
-| 3.4.13              | tested |
-| 3.5.13              | tested |
-| 4.1.2               | tested |
+| 3.5.16              | tested |
+| 4.0.11              | tested |
+| 4.1.4               | tested |
+| 4.2.1               | tested |
 
 **Local equivalent**:
 ```bash
-./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.4.13
+./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.5.16
 ```
 
 **Secrets required**: none.

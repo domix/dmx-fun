@@ -49,7 +49,7 @@
   "gaps.docs.fact": "24 public ADRs, from the Java version to the Jackson 2 and 3 policy.",
   "gaps.eco.title": "An ecosystem, not a type zoo",
   "gaps.eco.body": "Spring, Quarkus, Jackson, Reactor, Micrometer, Resilience4j: the types travel through the tools you already use.",
-  "gaps.eco.fact": "Jackson 2.14 to 2.23 and 3.0 to 3.3, Spring Boot 3.3 to 4.1, tested on every pull request.",
+  "gaps.eco.fact": "Jackson 2.14 to 2.23 and 3.0 to 3.3, Spring Boot 3.5 to 4.2, tested on every pull request.",
   "integrations.json.title": "JSON",
   "integrations.json.body": "Every type, one module per Jackson line.",
   "integrations.web.title": "Web and transactions",

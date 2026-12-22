@@ -157,7 +157,7 @@ implementation("io.projectreactor:reactor-core:3.8.6")
 
 ### Spring WebFlux integration (optional)
 
-Map `Option`, `Result`, `Try`, and `Validated` to a `ServerResponse` in functional endpoints via `WebfluxFun`, or to a `ResponseEntity` in annotation controllers via `WebfluxEntity`, with `Flux` aggregation. Builds on `fun-reactor`. `spring-webflux` is declared as `compileOnly`; bring your own version (tested: 6.0.x – 7.0.x).
+Map `Option`, `Result`, `Try`, and `Validated` to a `ServerResponse` in functional endpoints via `WebfluxFun`, or to a `ResponseEntity` in annotation controllers via `WebfluxEntity`, with `Flux` aggregation. Builds on `fun-reactor`. `spring-webflux` is declared as `compileOnly`; bring your own version (tested: 6.2.x – 7.1.x).
 
 **Maven**
 ```xml
