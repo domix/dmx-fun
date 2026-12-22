@@ -1,9 +1,13 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 // ── AssertJ integration module ────────────────────────────────────────────────
 // Optional module — users must already have AssertJ on their classpath.
 // Provides fluent custom assertions for all dmx-fun types.
 plugins {
     id 'dmx-fun.java-module'
 }
+
+def assertjVersion = findProperty('assertjVersion') ?: libs.versions.assertj.get()
 
 dependencies {
     // Exposes dmx-fun types to callers; they only need one dependency declaration.
@@ -12,10 +16,29 @@ dependencies {
     // AssertJ is an optional peer dependency: declared compileOnly so it is not
     // pulled in transitively. Users bring their own version.
     compileOnly libs.assertj.core
+}
 
-    // Tests run against the version passed via -PassertjVersion=X.Y.Z (used by
-    // the CI compatibility matrix), falling back to the catalog version locally.
-    testImplementation "org.assertj:assertj-core:${findProperty('assertjVersion') ?: libs.versions.assertj.get()}"
+// Tests run against the version passed via -PassertjVersion=X.Y.Z (used by the CI compatibility
+// matrix), falling back to the catalog version locally. It has to be forced: dmx-fun.java-base adds
+// the catalog version to every module, and Gradle would pick the highest of the two.
+configurations.testRuntimeClasspath {
+    resolutionStrategy.force "org.assertj:assertj-core:${assertjVersion}"
+}
+
+// Fails when the tests would run against another version, which otherwise goes unnoticed.
+def requestedAssertj = assertjVersion.toString()
+def resolvedAssertj = configurations.testRuntimeClasspath.incoming.artifacts.resolvedArtifacts.map { artifacts ->
+    artifacts.collect { it.id.componentIdentifier }
+        .findAll { it instanceof ModuleComponentIdentifier && it.group == 'org.assertj' && it.module == 'assertj-core' }
+        .collect { it.version }
+}
+tasks.named('test') {
+    inputs.property('assertjVersion', requestedAssertj)
+    doFirst {
+        if (resolvedAssertj.get() != [requestedAssertj]) {
+            throw new GradleException("AssertJ ${requestedAssertj} was requested, but the tests resolve ${resolvedAssertj.get()}")
+        }
+    }
 }
 
 jpmsTest {
