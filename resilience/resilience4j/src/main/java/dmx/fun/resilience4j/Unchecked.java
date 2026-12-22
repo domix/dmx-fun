@@ -1,5 +1,6 @@
 package dmx.fun.resilience4j;
 
+import dmx.fun.NonFatal;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -8,9 +9,6 @@ import org.jspecify.annotations.NullMarked;
  */
 @NullMarked
 final class Unchecked {
-
-    /** Backstop against cause cycles and pathological chains. */
-    private static final int MAX_CAUSE_DEPTH = 1000;
 
     private Unchecked() {
     }
@@ -25,13 +23,7 @@ final class Unchecked {
      * @return a {@code RuntimeException} whose cause is {@code throwable}
      */
     static RuntimeException wrap(Throwable throwable) {
-        var depth = 0;
-        for (var t = throwable; t != null && depth < MAX_CAUSE_DEPTH; t = t.getCause(), depth++) {
-            if (t instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-        }
+        NonFatal.restoreInterruptIfPresent(throwable);
         return new RuntimeException(throwable);
     }
 }

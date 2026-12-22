@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`NonFatal.restoreInterruptIfPresent(Throwable)`** (#651) sets the current thread's interrupt
+  flag when the throwable, or one in its cause chain, is an `InterruptedException`. It is for code
+  that wraps a checked exception in an unchecked one, and it never rethrows. `Lazy` and
+  `fun-resilience4j` now use it instead of their own copies; they behave as before.
+
 ### Fixed
 
+- **`fun-spring`, `fun-quarkus`: the transaction interceptors no longer hide an interruption**
+  (#651). When a method annotated with `@TransactionalResult`, `@TransactionalTry` or, in Spring,
+  `@TransactionalValidated` throws an `InterruptedException`, or a checked exception caused by
+  one, the thread's interrupt flag is now set when the call returns. It is set after the rollback,
+  so the rollback does not run on an interrupted thread. The exception thrown does not change: a
+  `RuntimeException` that wraps the original.
 - **`fun-spring-boot`: the auto-configurations load on the module path** (#664). In a modular
   application, the transactional aspect, Spring MVC and WebFlux auto-configurations failed at
   startup with an `InaccessibleObjectException`, because the module did not open their packages to

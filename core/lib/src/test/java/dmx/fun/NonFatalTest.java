@@ -206,4 +206,70 @@ class NonFatalTest {
 
         assertThatThrownBy(() -> NonFatal.rethrowIfFatal(a)).isSameAs(oom);
     }
+
+    @Test
+    void restoreInterruptIfPresent_shouldSetFlagOnInterruption() {
+        NonFatal.restoreInterruptIfPresent(new InterruptedException("stop"));
+
+        assertThat(Thread.interrupted()).isTrue();
+    }
+
+    @Test
+    void restoreInterruptIfPresent_shouldSetFlagWhenInterruptionIsInCauseChain() {
+        NonFatal.restoreInterruptIfPresent(
+            new RuntimeException(new ExecutionException(new InterruptedException("stop"))));
+
+        assertThat(Thread.interrupted()).isTrue();
+    }
+
+    @Test
+    void restoreInterruptIfPresent_shouldLeaveFlagClearWithoutInterruption() {
+        NonFatal.restoreInterruptIfPresent(new IOException("boom", new RuntimeException()));
+
+        assertThat(Thread.interrupted()).isFalse();
+    }
+
+    @Test
+    void restoreInterruptIfPresent_shouldNotClearAFlagAlreadySet() {
+        Thread.currentThread().interrupt();
+
+        NonFatal.restoreInterruptIfPresent(new IOException("boom"));
+
+        assertThat(Thread.interrupted()).isTrue();
+    }
+
+    @Test
+    void restoreInterruptIfPresent_shouldIgnoreSuppressedInterruption() {
+        var body = new IOException("body failed");
+        body.addSuppressed(new InterruptedException("release interrupted"));
+
+        NonFatal.restoreInterruptIfPresent(body);
+
+        assertThat(Thread.interrupted()).isFalse();
+    }
+
+    @Test
+    void restoreInterruptIfPresent_shouldNotRethrowFatalError() {
+        assertThatCode(() -> NonFatal.restoreInterruptIfPresent(new OutOfMemoryError("boom")))
+            .doesNotThrowAnyException();
+    }
+
+    @Test
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void restoreInterruptIfPresent_shouldNotLoopOnCauseCycle() {
+        var a = new RuntimeException("a");
+        var b = new RuntimeException("b", a);
+        a.initCause(b);
+
+        NonFatal.restoreInterruptIfPresent(a);
+
+        assertThat(Thread.interrupted()).isFalse();
+    }
+
+    @Test
+    void restoreInterruptIfPresent_shouldThrowNPEOnNull() {
+        assertThatThrownBy(() -> NonFatal.restoreInterruptIfPresent(null))
+            .isInstanceOf(NullPointerException.class)
+            .hasMessageContaining("throwable");
+    }
 }

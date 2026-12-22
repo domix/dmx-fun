@@ -38,7 +38,8 @@ import org.jspecify.annotations.NullMarked;
  * <p>{@link #check(Throwable)} classifies only the given throwable. Borders that need
  * chain-aware handling (interruption in particular often arrives wrapped as another
  * exception's cause) should use {@link #rethrowIfFatal(Throwable)} or
- * {@link Try#rethrowFatal()}.
+ * {@link Try#rethrowFatal()}. Borders that throw their own exception, and only must not hide an
+ * interruption, should use {@link #restoreInterruptIfPresent(Throwable)}.
  *
  * @see Try#rethrowFatal()
  */
@@ -67,6 +68,36 @@ public final class NonFatal {
         return !(throwable instanceof VirtualMachineError
             || throwable instanceof LinkageError
             || throwable instanceof InterruptedException);
+    }
+
+    /**
+     * Sets the current thread's interrupt flag if {@code throwable}, or a throwable reachable
+     * through its cause chain, is an {@link InterruptedException}; otherwise does nothing.
+     *
+     * <p>For code that wraps a checked exception in an unchecked one: throwing an
+     * {@code InterruptedException} clears the flag, so without this call the wrap hides the
+     * interruption from cooperative-shutdown checks further up the stack. Unlike
+     * {@link #rethrowIfFatal(Throwable)} it never rethrows; the caller decides what to throw.
+     *
+     * <p>Call it after any cleanup that performs blocking I/O, such as a transaction rollback:
+     * with the flag set, that I/O may fail.
+     *
+     * <p>Suppressed exceptions are not inspected, also unlike {@code rethrowIfFatal}: they are
+     * secondary failures, not the reason {@code throwable} was thrown. Traversal stops after
+     * {@value #VISIT_CAP} throwables, so a cause cycle does not loop.
+     *
+     * @param throwable the throwable to inspect; must not be {@code null}
+     * @throws NullPointerException if {@code throwable} is {@code null}
+     */
+    public static void restoreInterruptIfPresent(Throwable throwable) {
+        Objects.requireNonNull(throwable, "throwable");
+        var visited = 0;
+        for (var t = throwable; t != null && visited < VISIT_CAP; t = t.getCause(), visited++) {
+            if (t instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     /**

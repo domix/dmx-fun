@@ -20,6 +20,9 @@ class StubTransactionManager implements TransactionManager {
     int resumeCount;
     int setRollbackOnlyCount;
 
+    /** Whether the thread was interrupted when {@link #rollback()} ran. */
+    boolean interruptedOnRollback;
+
     /** Controls what {@link #getStatus()} returns. Defaults to {@link Status#STATUS_ACTIVE}. */
     int statusToReturn = Status.STATUS_ACTIVE;
 
@@ -67,6 +70,7 @@ class StubTransactionManager implements TransactionManager {
     @Override
     public void rollback() throws IllegalStateException, SecurityException, SystemException {
         rollbackCount++;
+        interruptedOnRollback = Thread.currentThread().isInterrupted();
         if (throwOnRollback instanceof SystemException e) {
             throw e;
         }
