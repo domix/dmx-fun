@@ -1,5 +1,6 @@
 package dmx.fun.quarkus;
 
+import dmx.fun.NonFatal;
 import dmx.fun.Result;
 import dmx.fun.Try;
 import jakarta.annotation.Priority;
@@ -9,7 +10,9 @@ import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.InvocationContext;
 import jakarta.transaction.TransactionManager;
 import jakarta.transaction.Transactional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * CDI interceptor that backs {@link TransactionalResult} and {@link TransactionalTry}.
@@ -25,6 +28,10 @@ import org.jspecify.annotations.NullMarked;
  *       {@code Try} is failure.</li>
  *   <li>Commits on success; rolls back and re-throws on any unchecked exception.</li>
  * </ol>
+ *
+ * <p>A checked exception from the method also rolls back, and is thrown wrapped in a
+ * {@link RuntimeException}. If it is, or was caused by, an {@link InterruptedException}, the
+ * thread's interrupt flag is restored once the transaction has completed.
  *
  * <p>This interceptor is registered automatically when the {@code fun-quarkus-deployment}
  * module is on the build classpath. No manual {@code @EnableInterceptors} or
@@ -60,23 +67,33 @@ public class TransactionalDmxInterceptor {
     @AroundInvoke
     public Object intercept(InvocationContext ctx) throws Exception {
         var txType = resolveTxType(ctx);
-        return executor.execute(() -> {
-            try {
-                return ctx.proceed();
-            } catch (RuntimeException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new RuntimeException(e);
+        var wrapped = new AtomicReference<@Nullable Exception>();
+        try {
+            return executor.execute(() -> {
+                try {
+                    return ctx.proceed();
+                } catch (RuntimeException e) {
+                    throw e;
+                } catch (Exception e) {
+                    wrapped.set(e);
+                    throw new RuntimeException(e);
+                }
+            }, returnValue -> {
+                if (returnValue instanceof Result<?, ?> r) {
+                    return r.isError();
+                }
+                if (returnValue instanceof Try<?> t) {
+                    return t.isFailure();
+                }
+                return false;
+            }, txType);
+        } finally {
+            // Only now: with the flag set earlier, the rollback would run on an interrupted thread.
+            var cause = wrapped.get();
+            if (cause != null) {
+                NonFatal.restoreInterruptIfPresent(cause);
             }
-        }, returnValue -> {
-            if (returnValue instanceof Result<?, ?> r) {
-                return r.isError();
-            }
-            if (returnValue instanceof Try<?> t) {
-                return t.isFailure();
-            }
-            return false;
-        }, txType);
+        }
     }
 
     private static Transactional.TxType resolveTxType(InvocationContext ctx) {

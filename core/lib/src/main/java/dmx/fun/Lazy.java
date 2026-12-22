@@ -31,9 +31,6 @@ import org.jspecify.annotations.Nullable;
 @NullMarked
 public final class Lazy<T> {
 
-    /** Backstop against cause cycles and pathological chains when looking for an interruption. */
-    private static final int MAX_CAUSE_DEPTH = 1000;
-
     private final Supplier<? extends T> supplier;
     /**
      * {@code null} means unevaluated; non-null holds the cached {@link Try} (success or failure).
@@ -300,13 +297,7 @@ public final class Lazy<T> {
     private static RuntimeException rethrowOrWrap(Throwable cause) {
         if (cause instanceof RuntimeException re) return re;
         if (cause instanceof Error e) throw e;
-        var depth = 0;
-        for (var t = cause; t != null && depth < MAX_CAUSE_DEPTH; t = t.getCause(), depth++) {
-            if (t instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-        }
+        NonFatal.restoreInterruptIfPresent(cause);
         return new RuntimeException(cause);
     }
 

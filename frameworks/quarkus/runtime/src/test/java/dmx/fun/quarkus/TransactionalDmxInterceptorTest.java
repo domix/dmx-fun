@@ -6,6 +6,7 @@ import jakarta.transaction.Status;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.TransactionalException;
 import java.lang.reflect.Method;
+import java.util.concurrent.ExecutionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -264,6 +265,43 @@ class TransactionalDmxInterceptorTest {
 
         assertThat(tx.rollbackCount).isEqualTo(1);
         assertThat(tx.commitCount).isEqualTo(0);
+    }
+
+    @Test
+    void interruptedException_restoresInterruptFlagAfterRollback() {
+        assertInterruptFlagRestored(ResultMethodTarget.class, new InterruptedException("stop"));
+    }
+
+    @Test
+    void interruptedException_inCauseChain_restoresInterruptFlagAfterRollback() {
+        assertInterruptFlagRestored(
+            TryMethodTarget.class, new ExecutionException(new InterruptedException("stop")));
+    }
+
+    @Test
+    void checkedException_withoutInterruption_leavesInterruptFlagClear() {
+        var ctx = new StubInvocationContext(
+            new ResultMethodTarget(), doWork(ResultMethodTarget.class),
+            () -> { throw new Exception("checked"); });
+
+        assertThatThrownBy(() -> interceptor.intercept(ctx)).isInstanceOf(RuntimeException.class);
+
+        assertThat(Thread.currentThread().isInterrupted()).isFalse();
+    }
+
+    private void assertInterruptFlagRestored(Class<?> target, Exception thrown) {
+        var ctx = new StubInvocationContext(this, doWork(target), () -> { throw thrown; });
+        try {
+            assertThatThrownBy(() -> interceptor.intercept(ctx))
+                .isExactlyInstanceOf(RuntimeException.class)
+                .hasCause(thrown);
+
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            assertThat(tx.rollbackCount).isEqualTo(1);
+            assertThat(tx.interruptedOnRollback).isFalse();
+        } finally {
+            Thread.interrupted(); // do not leak the flag into other tests
+        }
     }
 
     // ── TxType resolution ─────────────────────────────────────────────────────

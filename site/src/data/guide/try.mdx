@@ -139,6 +139,21 @@ chain-aware `rethrowIfFatal(Throwable)` helper are usable in your own catch bloc
 too. A fatal `Error` is rethrown as-is; an interruption sets the current thread's
 interrupt flag and is rethrown as a `CompletionException`.
 
+If your code throws its own exception and only has to avoid hiding an interruption, use
+`NonFatal.restoreInterruptIfPresent(Throwable)`: it sets the interrupt flag when the
+throwable, or one in its cause chain, is an `InterruptedException`, and never rethrows. Call
+it after any blocking cleanup, such as a rollback, because that I/O may fail with the flag
+set.
+
+```java
+try {
+    return repository.fetchCustomer(id);
+} catch (Exception e) {
+    NonFatal.restoreInterruptIfPresent(e);
+    throw new StoreException(e);
+}
+```
+
 One rule: call `rethrowFatal()` **outside any combinator lambda**. The combinators
 that re-capture whatever their lambdas throw — `map`, `flatMap`, `flatMapError`,
 `mapFailure`, `recover`, `recoverWith`, and the fallible `filter` overloads — will
