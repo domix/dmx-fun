@@ -126,13 +126,11 @@ class ResourceAssertTest {
         assertThat(result.getCause())
             .isInstanceOf(IOException.class)
             .hasMessage("body failed");
-        assertThat(result.getCause().getSuppressed())
-            .hasSize(1)
-            .satisfies(suppressed -> {
-                assertThat(suppressed[0])
-                    .isInstanceOf(IOException.class)
-                    .hasMessage("release failed");
-            });
+        var suppressed = result.getCause().getSuppressed();
+        assertThat(suppressed).hasSize(1);
+        assertThat(suppressed[0])
+            .isInstanceOf(IOException.class)
+            .hasMessage("release failed");
     }
 
     // ── fluency and description ───────────────────────────────────────────────
