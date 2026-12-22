@@ -67,11 +67,7 @@ dependencies {
 jpmsTest {
     moduleName   = 'dmx.fun.spring.boot'
     extraModules = ['spring.boot.autoconfigure', 'org.aspectj.weaver', 'java.sql', 'spring.webmvc', 'spring.web', 'jakarta.servlet', 'dmx.fun.jackson2', 'com.fasterxml.jackson.databind', 'dmx.fun.jackson3', 'tools.jackson.databind', 'micrometer.tracing', 'dmx.fun.tracing', 'micrometer.core', 'dmx.fun.observation', 'dmx.fun.spring.webflux', 'spring.webflux', 'reactor.core']
-    extraOpens   = ['ALL-UNNAMED', 'spring.core', 'spring.beans', 'spring.context', 'spring.aop', 'spring.boot.autoconfigure', 'spring.webmvc', 'spring.web', 'spring.webflux', 'com.fasterxml.jackson.databind', 'tools.jackson.databind',
-                    // Spring calls the package-private @Bean methods of the auto-configurations.
-                    'dmx.fun.spring.boot.web=spring.core', 'dmx.fun.spring.boot.jackson2=spring.core',
-                    'dmx.fun.spring.boot.jackson3=spring.core', 'dmx.fun.spring.boot.tracing=spring.core',
-                    'dmx.fun.spring.boot.observation=spring.core']
+    extraOpens   = ['ALL-UNNAMED', 'spring.beans', 'spring.context', 'spring.aop', 'spring.boot.autoconfigure', 'spring.webmvc', 'spring.web', 'spring.webflux', 'com.fasterxml.jackson.databind', 'tools.jackson.databind']
 }
 
 mavenPublishing {

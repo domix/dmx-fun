@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`fun-spring-boot`: the auto-configurations load on the module path** (#664). In a modular
+  application, the transactional aspect, Spring MVC and WebFlux auto-configurations failed at
+  startup with an `InaccessibleObjectException`, because the module did not open their packages to
+  Spring. The `--add-opens dmx.fun.spring.boot/...=spring.core` arguments are no longer needed.
+  Nothing changes on the classpath.
+
 ## [0.3.1] - 2026-12-15
 
 A maintenance release about fatal errors and interruptions at the integration borders. The
