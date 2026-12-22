@@ -39,4 +39,13 @@ module dmx.fun.spring.boot {
     exports dmx.fun.spring.boot.jackson3;
     exports dmx.fun.spring.boot.tracing;
     exports dmx.fun.spring.boot.observation;
+
+    // Spring reaches the non-public @Configuration classes and @Bean methods by reflection, from
+    // spring.core. Every auto-configuration package is open, so adding one there cannot break it.
+    opens dmx.fun.spring.boot to spring.core;
+    opens dmx.fun.spring.boot.web to spring.core;
+    opens dmx.fun.spring.boot.jackson2 to spring.core;
+    opens dmx.fun.spring.boot.jackson3 to spring.core;
+    opens dmx.fun.spring.boot.tracing to spring.core;
+    opens dmx.fun.spring.boot.observation to spring.core;
 }
