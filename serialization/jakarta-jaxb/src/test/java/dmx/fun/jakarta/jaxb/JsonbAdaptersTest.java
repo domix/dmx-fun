@@ -2,6 +2,8 @@ package dmx.fun.jakarta.jaxb;
 
 import dmx.fun.Either;
 import dmx.fun.NonEmptyList;
+import dmx.fun.NonEmptyMap;
+import dmx.fun.NonEmptySet;
 import dmx.fun.Option;
 import dmx.fun.Result;
 import dmx.fun.Try;
@@ -9,6 +11,9 @@ import dmx.fun.Tuple2;
 import dmx.fun.Tuple3;
 import dmx.fun.Tuple4;
 import dmx.fun.Validated;
+import jakarta.json.bind.Jsonb;
+import jakarta.json.bind.JsonbBuilder;
+import jakarta.json.bind.annotation.JsonbTypeAdapter;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
@@ -25,9 +30,9 @@ class JsonbAdaptersTest {
     // -----------------------------------------------------------------------
 
     @Test
-    void allReturnsNineAdapters() {
+    void allReturnsElevenAdapters() {
         var adapters = DmxFunJsonbAdapters.all();
-        assertThat(adapters).hasSize(9);
+        assertThat(adapters).hasSize(11);
         assertThat(adapters).extracting(Object::getClass).containsExactly(
             OptionJsonbAdapter.class,
             ResultJsonbAdapter.class,
@@ -37,7 +42,9 @@ class JsonbAdaptersTest {
             Tuple2JsonbAdapter.class,
             Tuple3JsonbAdapter.class,
             Tuple4JsonbAdapter.class,
-            NonEmptyListJsonbAdapter.class
+            NonEmptyListJsonbAdapter.class,
+            NonEmptySetJsonbAdapter.class,
+            NonEmptyMapJsonbAdapter.class
         );
     }
 
@@ -407,6 +414,111 @@ class JsonbAdaptersTest {
             assertThatThrownBy(() -> adapter.adaptFromJson(List.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("empty");
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // NonEmptySet and NonEmptyMap
+    // -----------------------------------------------------------------------
+
+    /** Goes through a real {@link Jsonb}, as an application does. */
+    public static class NonEmptyRecord {
+        @JsonbTypeAdapter(NonEmptySetJsonbAdapter.class)
+        public NonEmptySet<String> set;
+        @JsonbTypeAdapter(NonEmptyMapJsonbAdapter.class)
+        public NonEmptyMap<String, String> map;
+    }
+
+    private static NonEmptyRecord read(String json) throws Exception {
+        try (var jsonb = JsonbBuilder.create()) {
+            return jsonb.fromJson(json, NonEmptyRecord.class);
+        }
+    }
+
+    @Nested
+    class NonEmptySetTests {
+
+        private final NonEmptySetJsonbAdapter adapter = new NonEmptySetJsonbAdapter();
+
+        @Test
+        void roundTripsThroughJsonbHeadFirst() throws Exception {
+            var json = "{\"set\":[\"zulu\",\"mike\",\"alpha\",\"kilo\"]}";
+            var record = read(json);
+
+            assertThat(record.set.head()).isEqualTo("zulu");
+            assertThat(record.set.toSet()).containsExactly("zulu", "mike", "alpha", "kilo");
+            try (var jsonb = JsonbBuilder.create()) {
+                assertThat(jsonb.toJson(record)).isEqualTo(json);
+            }
+        }
+
+        @Test
+        void repeatedElementsCollapse() throws Exception {
+            assertThat(read("{\"set\":[\"b\",\"a\",\"b\"]}").set.toSet()).containsExactly("b", "a");
+        }
+
+        @Test
+        void emptyArrayFailsThroughJsonb() {
+            assertThatThrownBy(() -> read("{\"set\":[]}"))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasRootCauseMessage("Cannot deserialize empty JSON array as NonEmptySet");
+        }
+
+        @Test
+        void nullElementFailsThroughJsonb() {
+            assertThatThrownBy(() -> read("{\"set\":[\"a\",null]}"))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasRootCauseMessage("Cannot deserialize NonEmptySet with a null element");
+        }
+
+        @Test
+        void singletonAdaptsToOneElement() throws Exception {
+            assertThat(adapter.adaptToJson(NonEmptySet.singleton(1))).containsExactly(1);
+        }
+    }
+
+    @Nested
+    class NonEmptyMapTests {
+
+        private final NonEmptyMapJsonbAdapter adapter = new NonEmptyMapJsonbAdapter();
+
+        @Test
+        void roundTripsThroughJsonbHeadFirst() throws Exception {
+            var json = "{\"map\":{\"zulu\":\"1\",\"mike\":\"2\",\"alpha\":\"3\",\"kilo\":\"4\"}}";
+            var record = read(json);
+
+            assertThat(record.map.headKey()).isEqualTo("zulu");
+            assertThat(record.map.toMap().keySet()).containsExactly("zulu", "mike", "alpha", "kilo");
+            try (var jsonb = JsonbBuilder.create()) {
+                assertThat(jsonb.toJson(record)).isEqualTo(json);
+            }
+        }
+
+        @Test
+        void emptyObjectFailsThroughJsonb() {
+            assertThatThrownBy(() -> read("{\"map\":{}}"))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasRootCauseMessage("Cannot deserialize empty JSON object as NonEmptyMap");
+        }
+
+        @Test
+        void nullValueFailsThroughJsonb() {
+            assertThatThrownBy(() -> read("{\"map\":{\"a\":\"1\",\"b\":null}}"))
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasRootCauseMessage("Cannot deserialize NonEmptyMap with a null value for key 'b'");
+        }
+
+        @Test
+        void keysAreWrittenAsStrings() throws Exception {
+            assertThat(adapter.adaptToJson(NonEmptyMap.singleton(7, true))).containsExactly(Map.entry("7", true));
+        }
+
+        @Test
+        void keysWithTheSameStringFormFail() {
+            var map = NonEmptyMap.<Object, String>of(1, "number", Map.of("1", "text"));
+            assertThatThrownBy(() -> adapter.adaptToJson(map))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'1'");
         }
     }
 }

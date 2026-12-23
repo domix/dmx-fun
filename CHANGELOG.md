@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **JSON-B and JAXB adapters for `NonEmptySet` and `NonEmptyMap`** (#620) in `fun-jakarta-jaxb`.
+  In JSON, a set is an array and a map an object, as in the Jackson modules. In XML, a set has
+  `<item>` children and a map `<entry>` children. The head goes first, and empty input or a `null`
+  inside it fails.
 - **`TxValidated` and `@TransactionalValidated` in `fun-quarkus`** (#619). The transaction commits on
   `Valid` and rolls back on `Invalid` or an exception, as in `fun-spring`. A method that returns
   `Validated` in a class annotated with `@TransactionalResult` or `@TransactionalTry` now also rolls

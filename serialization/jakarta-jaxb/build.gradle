@@ -41,6 +41,6 @@ mavenPublishing {
     coordinates("codes.domix", "fun-jakarta-jaxb", "${project.version}")
     pom {
         name = 'dmx-fun Jakarta JSON-B + JAXB integration'
-        description = 'Jakarta JSON Binding (JSON-B) and Jakarta XML Binding (JAXB) adapters for dmx-fun: serializes Option, Result, Try, Either, Validated, Tuple, and NonEmptyList to JSON and XML.'
+        description = 'Jakarta JSON Binding (JSON-B) and Jakarta XML Binding (JAXB) adapters for dmx-fun: serializes Option, Result, Try, Either, Validated, Tuple, NonEmptyList, NonEmptySet, and NonEmptyMap to JSON and XML.'
     }
 }

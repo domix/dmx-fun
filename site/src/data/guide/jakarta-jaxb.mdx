@@ -1,6 +1,6 @@
 ---
 title: "Jakarta JSON-B + JAXB Integration — Developer Guide"
-description: "How to use fun-jakarta-jaxb: JsonbAdapter implementations for all dmx-fun types (JSON-B), and XmlAdapter implementations for Option, Result, Try, Either, and NonEmptyList (JAXB)."
+description: "How to use fun-jakarta-jaxb: JsonbAdapter implementations for all dmx-fun types (JSON-B), and XmlAdapter implementations for Option, Result, Try, Either, NonEmptyList, NonEmptySet, and NonEmptyMap (JAXB)."
 order: 20
 h1: "Jakarta JSON-B + JAXB Integration"
 ---
@@ -81,6 +81,26 @@ Jsonb jsonb = JsonbBuilder.create(new JsonbConfig()
 | `Tuple3<A,B,C>` | `{"_1": a, "_2": b, "_3": c}` | — |
 | `Tuple4<A,B,C,D>` | `{"_1": a, "_2": b, "_3": c, "_4": d}` | — |
 | `NonEmptyList<T>` | `[head, …tail]` | — |
+| `NonEmptySet<T>` | `[head, …rest]` | — |
+| `NonEmptyMap<K,V>` | `{"headKey": v, …}` | — |
+
+An empty array or object, or a `null` inside it, fails with an
+`IllegalArgumentException` for `NonEmptySet` and `NonEmptyMap`. Map keys are written
+with `String.valueOf` and read back as strings.
+
+For a field of a parameterized type, name the adapter on the field. Yasson does not
+apply an adapter registered with `withAdapters` to it:
+
+```java
+public class Account {
+
+    @JsonbTypeAdapter(NonEmptySetJsonbAdapter.class)
+    public NonEmptySet<String> roles;
+
+    @JsonbTypeAdapter(NonEmptyMapJsonbAdapter.class)
+    public NonEmptyMap<String, String> labels;
+}
+```
 
 ### Example
 
@@ -118,6 +138,12 @@ public class UserRecord {
 
     @XmlJavaTypeAdapter(NonEmptyListXmlAdapter.class)
     public NonEmptyList<String> tags;
+
+    @XmlJavaTypeAdapter(NonEmptySetXmlAdapter.class)
+    public NonEmptySet<String> roles;
+
+    @XmlJavaTypeAdapter(NonEmptyMapXmlAdapter.class)
+    public NonEmptyMap<String, String> labels;
 }
 ```
 
@@ -130,11 +156,14 @@ public class UserRecord {
 | `Try<V>` | `<f><value>v</value></f>` | `<f><error>msg</error></f>` |
 | `Either<L,R>` | `<f><right>r</right></f>` | `<f><left>l</left></f>` |
 | `NonEmptyList<T>` | `<f><item>a</item><item>b</item></f>` | — |
+| `NonEmptySet<T>` | `<f><item>a</item><item>b</item></f>` | — |
+| `NonEmptyMap<K,V>` | `<f><entry><key>k</key><value>v</value></entry></f>` | — |
 
 `NonEmptyListXmlAdapter` rejects an element with no `<item>` children, such as
 `<tags/>`, with an `IllegalArgumentException`. JAXB reports that exception as a
 validation event, and the default `Unmarshaller` goes on and leaves the field
-`null`. To make such input fail instead, set an event handler that returns `false`:
+`null`. `NonEmptySetXmlAdapter` does the same, and `NonEmptyMapXmlAdapter` does it for
+an element with no `<entry>` children. To make such input fail instead, set an event handler that returns `false`:
 
 ```java
 Unmarshaller unmarshaller = context.createUnmarshaller();
