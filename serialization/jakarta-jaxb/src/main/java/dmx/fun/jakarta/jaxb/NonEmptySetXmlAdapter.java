@@ -15,7 +15,9 @@ import org.jspecify.annotations.Nullable;
  * JAXB {@link XmlAdapter} for {@link NonEmptySet}.
  *
  * <p>XML shape: one repeated {@code <item>} child per element, head first, as in
- * {@link NonEmptyListXmlAdapter}. Repeated items collapse into one when unmarshalling.
+ * {@link NonEmptyListXmlAdapter}. Repeated items collapse into one when unmarshalling. A set
+ * with two elements that have the same string form cannot be marshalled, since one of them
+ * would be lost.
  * <pre>{@code
  * <!-- NonEmptySet.of("a", Set.of("b")) -->
  * <field><item>a</item><item>b</item></field>
@@ -48,7 +50,7 @@ public final class NonEmptySetXmlAdapter
     @XmlAccessorType(XmlAccessType.FIELD)
     public static class NonEmptySetElement {
         /** The set elements, head first; must hold at least one item to unmarshal. */
-        @XmlElement(name = "item")
+        @XmlElement(name = "item", nillable = true)
         public List<String> items = new ArrayList<>();
 
         /** JAXB-required no-arg constructor. */
@@ -72,10 +74,16 @@ public final class NonEmptySetXmlAdapter
         if (v == null) {
             return null;
         }
-        var element = new NonEmptySetElement();
+        var items = new LinkedHashSet<String>();
         for (var item : v) {
-            element.items.add(String.valueOf(item));
+            var text = String.valueOf(item);
+            if (!items.add(text)) {
+                throw new IllegalArgumentException(
+                    "Cannot serialize NonEmptySet with more than one element written as '" + text + "'");
+            }
         }
+        var element = new NonEmptySetElement();
+        element.items.addAll(items);
         return element;
     }
 }

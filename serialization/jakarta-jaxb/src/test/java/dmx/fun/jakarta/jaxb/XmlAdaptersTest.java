@@ -18,6 +18,7 @@ import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -433,6 +434,10 @@ class XmlAdaptersTest {
         return (NonEmptyRecord) unmarshaller.unmarshal(new StringReader("<record>" + content + "</record>"));
     }
 
+    private static String nil(String name) {
+        return "<" + name + " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\"/>";
+    }
+
     private static void assertReadFails(String content, String message) {
         assertThatThrownBy(() -> read(content))
             .isInstanceOf(UnmarshalException.class)
@@ -467,12 +472,18 @@ class XmlAdaptersTest {
         }
 
         @Test
-        void nullItemThrows() {
-            var element = new NonEmptySetXmlAdapter.NonEmptySetElement();
-            element.items.add(null);
-            assertThatThrownBy(() -> adapter.unmarshal(element))
+        void nilItemFails_butEmptyItemIsAnEmptyString() throws Exception {
+            assertReadFails("<set><item>a</item>" + nil("item") + "</set>",
+                "Cannot deserialize NonEmptySet with a null <item>");
+            assertThat(read("<set><item/></set>").set.toSet()).containsExactly("");
+        }
+
+        @Test
+        void elementsWithTheSameStringFormFail() {
+            var set = NonEmptySet.<Object>of(1, Set.of("1"));
+            assertThatThrownBy(() -> adapter.marshal(set))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("null <item>");
+                .hasMessageContaining("'1'");
         }
 
         @Test
@@ -510,6 +521,16 @@ class XmlAdaptersTest {
             var message = "Cannot deserialize NonEmptyMap with an <entry> without <key> or <value>";
             assertReadFails("<map><entry><value>1</value></entry></map>", message);
             assertReadFails("<map><entry><key>a</key></entry></map>", message);
+            assertReadFails("<map><entry>" + nil("key") + "<value>1</value></entry></map>", message);
+            assertReadFails("<map><entry><key>a</key>" + nil("value") + "</entry></map>", message);
+        }
+
+        @Test
+        void keysWithTheSameStringFormFail() {
+            var map = NonEmptyMap.<Object, String>of(1, "number", Map.of("1", "text"));
+            assertThatThrownBy(() -> adapter.marshal(map))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'1'");
         }
 
         @Test

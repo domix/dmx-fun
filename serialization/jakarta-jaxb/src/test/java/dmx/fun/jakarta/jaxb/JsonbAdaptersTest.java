@@ -14,6 +14,7 @@ import dmx.fun.Validated;
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.json.bind.annotation.JsonbTypeAdapter;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
@@ -427,6 +428,24 @@ class JsonbAdaptersTest {
         public NonEmptySet<String> set;
         @JsonbTypeAdapter(NonEmptyMapJsonbAdapter.class)
         public NonEmptyMap<String, String> map;
+    }
+
+    /** The adapters do not see the declared element type. */
+    public static class TypedRecord {
+        @JsonbTypeAdapter(NonEmptySetJsonbAdapter.class)
+        public NonEmptySet<Integer> set;
+        @JsonbTypeAdapter(NonEmptyMapJsonbAdapter.class)
+        public NonEmptyMap<String, NonEmptyRecord> map;
+    }
+
+    @Test
+    void nonEmptySetAndMapReadGenericJsonValues_whateverTypeTheFieldDeclares() throws Exception {
+        try (var jsonb = JsonbBuilder.create()) {
+            var record = jsonb.fromJson("{\"set\":[1],\"map\":{\"a\":{\"x\":\"y\"}}}", TypedRecord.class);
+
+            assertThat((Object) ((NonEmptySet<?>) record.set).head()).isEqualTo(BigDecimal.ONE);
+            assertThat((Object) ((NonEmptyMap<?, ?>) record.map).headValue()).isEqualTo(Map.of("x", "y"));
+        }
     }
 
     private static NonEmptyRecord read(String json) throws Exception {

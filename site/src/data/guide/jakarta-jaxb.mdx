@@ -102,6 +102,11 @@ public class Account {
 }
 ```
 
+The adapters do not know the type that the field declares. Elements and values are read as
+generic JSON values: `String`, `Boolean`, `BigDecimal`, `Map`, or `List`. A field declared as
+`NonEmptySet<Integer>` would hold `BigDecimal` values and fail when you use one as an
+`Integer`. Declare one of those types and convert with `map` or `mapValues`.
+
 ### Example
 
 ```java

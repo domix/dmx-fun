@@ -6,6 +6,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.adapters.XmlAdapter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.jspecify.annotations.NullMarked;
@@ -25,7 +26,8 @@ import org.jspecify.annotations.Nullable;
  * }</pre>
  *
  * <p>When a key is repeated, the last value wins. An entry without {@code <key>} or
- * {@code <value>} is rejected like an empty element.
+ * {@code <value>} is rejected like an empty element. A map with two keys that have the same
+ * string form cannot be marshalled, since one of the entries would be lost.
  *
  * <p>An element without any {@code <entry>} child cannot be unmarshalled, since a
  * {@link NonEmptyMap} always holds at least one entry. The adapter throws
@@ -65,8 +67,10 @@ public final class NonEmptyMapXmlAdapter
     @XmlAccessorType(XmlAccessType.FIELD)
     public static class EntryElement {
         /** The key; {@code null} when the XML has no {@code <key>}. */
+        @XmlElement(nillable = true)
         public @Nullable String key;
         /** The value; {@code null} when the XML has no {@code <value>}. */
+        @XmlElement(nillable = true)
         public @Nullable String value;
 
         /** JAXB-required no-arg constructor. */
@@ -94,10 +98,16 @@ public final class NonEmptyMapXmlAdapter
         if (v == null) {
             return null;
         }
+        var keys = new HashSet<String>();
         var element = new NonEmptyMapElement();
         for (var entry : v.toMap().entrySet()) {
+            var key = String.valueOf(entry.getKey());
+            if (!keys.add(key)) {
+                throw new IllegalArgumentException(
+                    "Cannot serialize NonEmptyMap with more than one key written as '" + key + "'");
+            }
             var entryElement = new EntryElement();
-            entryElement.key = String.valueOf(entry.getKey());
+            entryElement.key = key;
             entryElement.value = String.valueOf(entry.getValue());
             element.entries.add(entryElement);
         }

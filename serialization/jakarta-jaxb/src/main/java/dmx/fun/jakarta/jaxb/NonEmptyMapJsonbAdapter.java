@@ -13,6 +13,10 @@ import org.jspecify.annotations.NullMarked;
  * {@code {"a": 1, "b": 2}}. Keys are written with {@link String#valueOf(Object)} and read back
  * as strings.
  *
+ * <p>The adapter does not know the type that the field declares: values are read as generic JSON
+ * values, that is {@code String}, {@code Boolean}, {@code BigDecimal}, {@code Map} or
+ * {@code List}. Declare one of those, or convert them with {@code mapValues}.
+ *
  * <p>The adapter is declared for the raw type because Yasson does not match a registered
  * adapter declared with wildcards. For a field of a parameterized type, annotate the field:
  * <pre>{@code
