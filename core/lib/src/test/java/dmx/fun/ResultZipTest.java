@@ -1,5 +1,6 @@
 package dmx.fun;
 
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -143,5 +144,54 @@ class ResultZipTest {
             () -> Result.zipWith3(Result.ok(0), null, Result.ok(2), (a, b, c) -> a));
         assertThrows(NullPointerException.class,
             () -> Result.zipWith3(Result.ok(0), Result.ok(1), null, (a, b, c) -> a));
+    }
+
+    // ── zipWith / map2 / map3 ─────────────────────────────────────────────────
+
+    @Test
+    void zipWith_and_map2_combineBothValues_inOrder() {
+        assertEquals(Result.ok(7), Result.<Integer, String>ok(10).zipWith(Result.<Integer, String>ok(3), (a, b) -> a - b));
+        assertEquals(Result.ok(7), Result.map2(Result.<Integer, String>ok(10), Result.<Integer, String>ok(3), (a, b) -> a - b));
+    }
+
+    @Test
+    void zipWith_and_map2_returnTheFirstError_withoutCallingTheCombiner() {
+        var good = Result.<Integer, String>ok(1);
+        var bad1 = Result.<Integer, String>err("e1");
+        var bad2 = Result.<Integer, String>err("e2");
+        BiFunction<Integer, Integer, Integer> notCalled = (_, _) -> {
+            throw new AssertionError("combiner must not be called");
+        };
+
+        assertEquals(bad1, bad1.zipWith(good, notCalled));
+        assertEquals(bad2, good.zipWith(bad2, notCalled));
+        assertEquals(bad1, bad1.zipWith(bad2, notCalled));
+        assertEquals(bad1, Result.map2(bad1, bad2, notCalled));
+    }
+
+    @Test
+    void zipWith_and_map2_nullArguments_throwNullPointerException() {
+        var good = Result.<Integer, String>ok(1);
+        assertThrows(NullPointerException.class, () -> good.zipWith(null, Integer::sum));
+        assertThrows(NullPointerException.class, () -> good.zipWith(good, null));
+        assertThrows(NullPointerException.class, () -> Result.map2(null, good, Integer::sum));
+        assertThrows(NullPointerException.class, () -> Result.map2(good, null, Integer::sum));
+        assertThrows(NullPointerException.class, () -> Result.map2(good, good, null));
+    }
+
+    @Test
+    void map3_combinesTheValues_orReturnsTheFirstError() {
+        var good = Result.<Integer, String>ok(2);
+        var bad1 = Result.<Integer, String>err("e1");
+        var bad2 = Result.<Integer, String>err("e2");
+
+        assertEquals(Result.ok("2-2-2"), Result.map3(good, good, good, (a, b, c) -> a + "-" + b + "-" + c));
+        assertEquals(bad1, Result.map3(good, bad1, bad2, (a, b, c) -> a + b + c));
+    }
+
+    @Test
+    void zipWith_combinerReturnsNull_throwsNullPointerException() {
+        var good = Result.<Integer, String>ok(1);
+        assertThrows(NullPointerException.class, () -> good.zipWith(good, (_, _) -> null));
     }
 }

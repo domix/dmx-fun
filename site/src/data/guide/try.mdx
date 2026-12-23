@@ -101,12 +101,24 @@ custom supplier or a value-aware function.
 
 <TransformingFilter/>
 
-### `onSuccess` / `onFailure`
+### `peek` / `peekError`
 
 Side-effecting operations that do not alter the `Try`. Both return `this` for
-chaining. Use `match` for a terminal void operation that forces both branches.
+chaining. `onSuccess` and `onFailure` do the same; `peek` and `peekError` are the names
+the other types use. Use `match` for a terminal void operation that forces both branches.
 
 <SideEffects/>
+
+### Combining independent values
+
+`zipWith(other, combiner)` combines two `Try` values, and the static `map2` and `map3` take
+two or three. They return the first `Failure`, and an exception thrown by the combiner
+becomes a `Failure`. `Try.zip`, `zip3`, and `zip4` collect the values in a tuple instead.
+
+```java
+Try<Connection> conn = host.zipWith(port, Connection::new);
+Try<Account> account = Try.map3(id, owner, balance, Account::new);
+```
 
 ## Recovery and fallbacks
 
@@ -156,8 +168,8 @@ try {
 
 One rule: call `rethrowFatal()` **outside any combinator lambda**. The combinators
 that re-capture whatever their lambdas throw — `map`, `flatMap`, `flatMapError`,
-`mapFailure`, `recover`, `recoverWith`, and the fallible `filter` overloads — will
-silently convert a `rethrowFatal()` inside one back into a `Failure`.
+`mapFailure`, `recover`, `recoverWith`, `zipWith`, `map2`, `map3`, and the fallible
+`filter` overloads — will silently convert a `rethrowFatal()` inside one back into a `Failure`.
 
 ## sequence and traverse
 
