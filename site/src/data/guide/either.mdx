@@ -9,6 +9,7 @@ import {Content as CreatingInstances}  from '../code/guide/either/creating-insta
 import {Content as CheckingState}      from '../code/guide/either/checking-state.mdx';
 import {Content as ExtractingValues}   from '../code/guide/either/extracting-values.mdx';
 import {Content as Transforming}       from '../code/guide/either/transforming.mdx';
+import {Content as SequenceTraverse}   from '../code/guide/either/sequence-traverse.mdx';
 import {Content as SideEffects}        from '../code/guide/either/side-effects.mdx';
 import {Content as InteropConversions} from '../code/guide/either/interop-conversions.mdx';
 import {Content as RealWorldExample}   from '../code/guide/either/real-world-example.mdx';
@@ -80,10 +81,19 @@ Prefer exhaustive switch patterns — the compiler enforces that both sides are 
 | `mapLeft(mapper)`     | Left        | Right          | Transforms the left value. Mapper must not return `null`.         |
 | `flatMap(mapper)`     | Right       | Left           | Monadic bind for the right track.                    |
 | `flatMapLeft(mapper)` | Left        | Right          | Monadic bind for the left track; symmetric with `flatMap`. |
+| `zip(other)`          | Right       | Left           | Combines two right values into a `Tuple2`; the first `Left` wins. |
 | `swap()`              | Both        | N/A            | Flips Left ↔ Right; useful before operating on Left. |
 | `fold(fn, fn)`        | Both        | N/A            | Terminal — collapses both sides into one value.      |
 
 <Transforming/>
+
+## sequence and traverse
+
+`sequence` turns a collection of `Either<L, R>` into one `Either<L, List<R>>`, and `traverse`
+maps and sequences in a single pass. Both accept an `Iterable` or a `Stream`. They stop at the
+first `Left` and return it, without consuming the rest of the input.
+
+<SequenceTraverse/>
 
 ## Side effects
 
@@ -110,6 +120,10 @@ it executes exactly one consumer and returns `void`.
 | `Result` → `Either`          | `result.toEither()`                        | Ok → Right; Err → Left.                                 |
 | `Validated` → `Either`       | `validated.toEither()`                     | Valid → Right; Invalid → Left.                          |
 | `Option` → `Either`          | `option.toEither(leftIfNone)`              | Some → Right; None → Left(leftIfNone).                  |
+| `Option` → `Either`          | `Either.fromOption(option, supplier)`      | Same, but the left value is computed only for None.     |
+| `Optional` → `Either`        | `Either.fromOptional(optional, supplier)`  | Present → Right; empty → Left(supplier.get()).          |
+| `Try` → `Either`             | `Either.fromTry(tryVal, leftMapper)`       | Success → Right; Failure → Left(mapped exception).      |
+| `Result` → `Either`          | `Either.fromResult(result)`                | Same as `result.toEither()`.                            |
 
 <InteropConversions/>
 
