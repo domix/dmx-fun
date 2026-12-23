@@ -1,14 +1,14 @@
 ---
 title: "Spring WebFlux Integration — Developer Guide"
-description: "How to use the optional fun-spring-webflux module: map Option, Result, Try, and Validated to a ServerResponse in functional endpoints (WebfluxFun) or a ResponseEntity in annotation controllers (WebfluxEntity), with documented, overridable HTTP conventions, Flux aggregation, custom success status/headers, and RFC 7807 problem responses."
+description: "How to use the optional fun-spring-webflux module: map Option, Result, Try, Validated, and Either to a ServerResponse in functional endpoints (WebfluxFun) or a ResponseEntity in annotation controllers (WebfluxEntity), with documented, overridable HTTP conventions, Flux aggregation, custom success status/headers, and RFC 7807 problem responses."
 order: 24
 h1: "Spring WebFlux Integration"
 ---
 
 import {Content as Dependency} from '../code/guide/spring-webflux/dependency.mdx';
 
-The `fun-spring-webflux` module maps dmx-fun outcomes — `Option`, `Result`, `Try`, and
-`Validated` — to Spring WebFlux responses, so a handler returns a domain outcome instead
+The `fun-spring-webflux` module maps dmx-fun outcomes — `Option`, `Result`, `Try`,
+`Validated`, and `Either` — to Spring WebFlux responses, so a handler returns a domain outcome instead
 of re-implementing status/body conventions per service. Use `WebfluxFun` for functional
 endpoints (`ServerResponse`) or `WebfluxEntity` for annotation controllers
 (`ResponseEntity`).
@@ -31,13 +31,15 @@ Each adapter takes the upstream reactive outcome and returns a `Mono<ServerRespo
 | `fromOption(mono)` | `Some` → `200` + body; `None` or empty → `404` |
 | `fromTry(mono, failureMapper)` | `Success` → `200` + body; `Failure` → `failureMapper`; empty → `404` |
 | `fromValidated(mono)` | `Valid` → `200` + body; `Invalid` → `400` with all errors; empty → `404` |
+| `fromEither(mono)` | `Right` → `200` + body; `Left` → `422` + body; empty → `404` |
+| `fromEither(mono, leftMapper)` | `Right` → `200` + body; `Left` → `leftMapper`; empty → `404` |
 | `fromResultStream(flux, errorMapper)` | aggregate a `Flux<Result>` (fail-fast); all `Ok` → `200` + list; first `Err` → `errorMapper` |
 | `fromResultStreamAccumulating(flux)` | aggregate a `Flux<Result>` accumulating; all `Ok` → `200` + list; any `Err` → `400` with **every** error |
 | `stream(flux, mediaType, type)` | stream a `Flux<V>` as the body (NDJSON / SSE); `200`, each element encoded as it arrives |
 
 The success branch defaults to `200 OK`. To return a different status or headers (e.g.
-`201 Created` + `Location`), `fromResult`, `fromOption`, `fromTry`, and `fromValidated` each
-have an overload taking a `SuccessHttpMapper<V>` — see
+`201 Created` + `Location`), `fromResult`, `fromOption`, `fromTry`, `fromValidated`, and
+`fromEither` each have an overload taking a `SuccessHttpMapper<V>` — see
 [Customizing the success response](#customizing-the-success-response-201-created-headers).
 
 ```java
@@ -55,10 +57,11 @@ RouterFunction<ServerResponse> routes() {
 
 ## HTTP mapping defaults
 
-- `Result.Ok(v)` / `Try.Success(v)` / `Option.Some(v)` / `Validated.Valid(v)` → `200 OK`
-  with `v` as the body
+- `Result.Ok(v)` / `Try.Success(v)` / `Option.Some(v)` / `Validated.Valid(v)` /
+  `Either.Right(v)` → `200 OK` with `v` as the body
 - `Option.None` → `404 Not Found`
 - `Validated.Invalid(errors)` → `400 Bad Request` with the accumulated errors as the body
+- `Either.Left(v)` → `422` with `v` as the body
 - `Result.Err(e)` → your `ErrorHttpMapper<E>`; `Try.Failure(t)` → your `ThrowableHttpMapper`
 - an **empty** source `Mono` (it completes without emitting an outcome) → `404 Not Found`
 
@@ -70,8 +73,8 @@ encodable by your WebFlux codecs.
 The default success branch is `200 OK` with the value as the body. When you need a
 different status or headers — `201 Created` with a `Location` on a `POST`, `202 Accepted`,
 caching headers — pass a `SuccessHttpMapper<V>` to the overload of `fromResult`,
-`fromOption`, `fromTry`, or `fromValidated`. It controls the `Ok`/`Some`/`Success`/`Valid`
-branch; the failure branches are unchanged.
+`fromOption`, `fromTry`, `fromValidated`, or `fromEither`. It controls the
+`Ok`/`Some`/`Success`/`Valid`/`Right` branch; the failure branches are unchanged.
 
 ```java
 .POST("/orders", request ->
@@ -111,11 +114,30 @@ Mono<ResponseEntity<?>> order(@PathVariable String id) {
 | `fromResult(mono, onError)` | `Ok` → `200` + body; `Err` → `onError`; empty → `404` |
 | `fromTry(mono, onFailure)` | `Success` → `200` + body; `Failure` → `onFailure`; empty → `404` |
 | `fromValidated(mono)` | `Valid` → `200` + body; `Invalid` → `400` with all errors; empty → `404` |
+| `fromEither(mono)` | `Right` → `200` + body; `Left` → `422` + body; empty → `404` |
+| `fromEither(mono, onLeft)` | `Right` → `200` + body; `Left` → `onLeft`; empty → `404` |
 
 `fromOption` preserves the body type (`Mono<ResponseEntity<V>>`); the others return
 `Mono<ResponseEntity<?>>` because the success and error branches carry different body
 types. The error/failure mapper builds any `ResponseEntity` you like (status, headers,
 body).
+
+## Two valid outcomes: `Either`
+
+`fromEither` answers a `Left` with `422`, the same default as
+[Spring MVC controllers](/dmx-fun/guide/spring#spring-mvc-return-value-handlers). `Either` is
+neutral, so a `Left` is not necessarily an error; pass a mapper when another status fits:
+
+```java
+.POST("/enrollments", request ->
+    WebfluxFun.fromEither(
+        enrollmentService.enroll(request),              // Mono<Either<Waitlisted, Enrolled>>
+        waitlisted -> ServerResponse.accepted().bodyValue(waitlisted)))   // Left -> 202
+```
+
+To control both sides, `WebfluxFun.fromEither(mono, rightMapper, leftMapper)` also takes a
+`SuccessHttpMapper` for the `Right`. The `dmx.fun.mvc.either-handler.left-status` property
+applies to Spring MVC only.
 
 ## Validating a request body → `400` with every error
 

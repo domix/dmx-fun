@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `dmx.fun.mvc.either-handler.left-status` sets another status for `Left`. Before, an application
   with the Jackson module responded 200 with `{"right": ...}` or `{"left": ...}`;
   `dmx.fun.mvc.either-handler.enabled=false` keeps that.
+- **`WebfluxFun.fromEither` and `WebfluxEntity.fromEither`** (#617) map an `Either` with the same
+  convention as Spring MVC: `Right` responds 200, `Left` responds 422, and an empty `Mono` responds
+  404. Overloads take a mapper for the `Left`, and in `WebfluxFun` also one for the `Right`.
 - **`Either`: `sequence`, `traverse`, `zip` and conversions in** (#623). `Either.sequence` and
   `Either.traverse` turn an `Iterable` or a `Stream` into an `Either<L, List<R>>`, stopping at the
   first `Left`. `zip` combines two right values into a `Tuple2`. `fromOptional`, `fromOption`,

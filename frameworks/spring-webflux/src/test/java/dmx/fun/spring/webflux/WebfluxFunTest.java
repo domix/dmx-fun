@@ -1,5 +1,6 @@
 package dmx.fun.spring.webflux;
 
+import dmx.fun.Either;
 import dmx.fun.NonEmptyList;
 import dmx.fun.Option;
 import dmx.fun.Result;
@@ -99,6 +100,54 @@ class WebfluxFunTest {
         Mono<Validated<NonEmptyList<String>, String>> invalid =
             Mono.just(Validated.invalid(NonEmptyList.of("must not be blank", List.of("too short"))));
         assertThat(status(WebfluxFun.fromValidated(invalid))).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    // ── fromEither ─────────────────────────────────────────────────────────────
+
+    @Test
+    void fromEither_right_is200() {
+        assertThat(status(WebfluxFun.fromEither(Mono.just(Either.<String, String>right("x")))))
+            .isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void fromEither_left_is422() {
+        assertThat(status(WebfluxFun.fromEither(Mono.just(Either.<String, String>left("x")))).value())
+            .isEqualTo(422);
+    }
+
+    @Test
+    void fromEither_emptyMono_is404() {
+        assertThat(status(WebfluxFun.fromEither(Mono.<Either<String, String>>empty())))
+            .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void fromEither_withLeftMapper_mapsOnlyTheLeft() {
+        ErrorHttpMapper<String> accepted = v -> ServerResponse.accepted().bodyValue(v);
+        assertThat(status(WebfluxFun.fromEither(Mono.just(Either.<String, String>left("x")), accepted)))
+            .isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(status(WebfluxFun.fromEither(Mono.just(Either.<String, String>right("x")), accepted)))
+            .isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void fromEither_withBothMappers_mapsEachSide() {
+        assertThat(status(WebfluxFun.fromEither(Mono.just(Either.<String, String>right("x")), CREATED, ERROR_400)))
+            .isEqualTo(HttpStatus.CREATED);
+        assertThat(status(WebfluxFun.fromEither(Mono.just(Either.<String, String>left("x")), CREATED, ERROR_400)))
+            .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void fromEither_nullArguments_throw() {
+        var right = Mono.just(Either.<String, String>right("x"));
+        assertThatThrownBy(() -> WebfluxFun.fromEither(null))
+            .isInstanceOf(NullPointerException.class).hasMessage("source");
+        assertThatThrownBy(() -> WebfluxFun.fromEither(right, null))
+            .isInstanceOf(NullPointerException.class).hasMessage("leftMapper");
+        assertThatThrownBy(() -> WebfluxFun.fromEither(right, null, ERROR_400))
+            .isInstanceOf(NullPointerException.class).hasMessage("rightMapper");
     }
 
     // ── fromResultStream ───────────────────────────────────────────────────────
