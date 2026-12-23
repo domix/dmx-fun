@@ -1,8 +1,11 @@
 package dmx.fun;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jspecify.annotations.NullMarked;
@@ -62,9 +65,9 @@ public final class Lazy<T> {
      * This method is thread-safe.
      *
      * <p>A memoized failure is rethrown: a {@link RuntimeException} or an {@link Error} as
-     * is, and a checked exception wrapped in a {@code RuntimeException}. When that checked
-     * exception is, or was caused by, an {@link InterruptedException}, the calling thread's
-     * interrupt flag is set before the wrapper is thrown.
+     * is, and a checked exception wrapped in a {@code RuntimeException}. When the exception
+     * is, or was caused by, an {@link InterruptedException}, every call sets the calling
+     * thread's interrupt flag before throwing, unless the failure is an {@code Error}.
      *
      * @return the (possibly cached) value; never {@code null}
      * @throws NullPointerException if the supplier returns {@code null}
@@ -116,6 +119,68 @@ public final class Lazy<T> {
     public <R> Lazy<R> flatMap(Function<? super T, Lazy<? extends R>> f) {
         Objects.requireNonNull(f, "mapper must not be null");
         return Lazy.of(() -> Objects.requireNonNull(f.apply(get()), "flatMap function returned null").get());
+    }
+
+    /**
+     * Combines this {@code Lazy} and {@code other} into a {@code Lazy} of a {@link Tuple2}.
+     *
+     * <p>Neither side is evaluated until {@link #get()} is called on the returned {@code Lazy}.
+     * This side is evaluated first; if it throws, {@code other} is not evaluated.
+     *
+     * @param <B>   the type of the other value
+     * @param other the {@code Lazy} to combine with; must not be {@code null}
+     * @return a new, unevaluated {@code Lazy} of both values
+     * @throws NullPointerException if {@code other} is {@code null}
+     */
+    public <B> Lazy<Tuple2<T, B>> zip(Lazy<? extends B> other) {
+        return zipWith(other, Tuple2::new);
+    }
+
+    /**
+     * Combines the values of this {@code Lazy} and {@code other} with {@code combiner}.
+     *
+     * <p>Neither side is evaluated until {@link #get()} is called on the returned {@code Lazy}.
+     * This side is evaluated first; if it throws, {@code other} is not evaluated.
+     *
+     * @param <B>      the type of the other value
+     * @param <R>      the type of the combined value
+     * @param other    the {@code Lazy} to combine with; must not be {@code null}
+     * @param combiner combines both values; must not be {@code null} and must not return
+     *                 {@code null}
+     * @return a new, unevaluated {@code Lazy<R>}
+     * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
+     */
+    public <B, R> Lazy<R> zipWith(
+            Lazy<? extends B> other,
+            BiFunction<? super T, ? super B, ? extends R> combiner) {
+        Objects.requireNonNull(other, "other must not be null");
+        Objects.requireNonNull(combiner, "combiner must not be null");
+        return Lazy.of(
+            () -> Objects.requireNonNull(combiner.apply(get(), other.get()), "combiner returned null"));
+    }
+
+    /**
+     * Turns several {@code Lazy} values into one {@code Lazy} of an unmodifiable list, in
+     * encounter order.
+     *
+     * <p>No element is evaluated until {@link #get()} is called on the returned {@code Lazy}. The
+     * elements are then evaluated in order, stopping at the first one that throws. The iterable
+     * itself is read when this method is called, so later changes to it have no effect.
+     *
+     * @param <T>    the type of the values
+     * @param lazies the values to combine; must not be {@code null} and must not contain
+     *               {@code null} elements
+     * @return a new, unevaluated {@code Lazy} of the list of values
+     * @throws NullPointerException if {@code lazies} is {@code null} or contains a {@code null}
+     *                              element
+     */
+    public static <T> Lazy<List<T>> sequence(Iterable<Lazy<T>> lazies) {
+        Objects.requireNonNull(lazies, "lazies must not be null");
+        var pending = new ArrayList<Lazy<T>>();
+        for (var lazy : lazies) {
+            pending.add(Objects.requireNonNull(lazy, "lazies must not contain null elements"));
+        }
+        return Lazy.of(() -> pending.stream().<T>map(Lazy::get).toList());
     }
 
     /**
@@ -290,15 +355,15 @@ public final class Lazy<T> {
      *
      * <p>This is an unwrap bridge, not a fatality classifier: it rethrows every
      * {@code Error}, a wider set than {@link NonFatal} treats as fatal. The one piece of
-     * that policy it does share is interrupt hygiene — before wrapping a checked cause that
-     * is, or was caused by, an {@link InterruptedException}, the current thread's interrupt
-     * flag is restored so the wrap does not hide the interruption.
+     * that policy it does share is interrupt hygiene — when the cause is, or was caused by, an
+     * {@link InterruptedException}, the current thread's interrupt flag is restored so a wrap
+     * does not hide the interruption. That includes a cause that is already a
+     * {@code RuntimeException}: a {@code Lazy} built from another one memoizes its wrapper.
      */
     private static RuntimeException rethrowOrWrap(Throwable cause) {
-        if (cause instanceof RuntimeException re) return re;
         if (cause instanceof Error e) throw e;
         NonFatal.restoreInterruptIfPresent(cause);
-        return new RuntimeException(cause);
+        return cause instanceof RuntimeException re ? re : new RuntimeException(cause);
     }
 
     private Try<T> evaluate() {

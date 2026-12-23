@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Either` conversions in `ReactorFun`** (#618). `toMono(either, leftMapper)` turns a `Left` into
   an error signal, and `toMonoEither` turns an error signal or an empty `Mono` into a `Left`.
   `toEither` is the blocking variant.
+- **`Lazy`: `zip`, `zipWith` and `sequence`** (#624) combine independent lazy values into one.
+  Nothing is evaluated until the result is, and evaluation stops at the first supplier that throws.
 - **`NonEmptyList`: `flatMap`, `filter` and `sequenceOption`** (#622). `flatMap` concatenates the
   mapped lists and never gives an empty one. `filter` returns an `Option`, as in `NonEmptySet`.
   `sequenceOption` is the name `NonEmptySet` and `NonEmptyMap` already use; `sequence` stays as an
@@ -44,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`Lazy.get()` restores the interrupt flag on every call** (#624). A `Lazy` built from one that
+  failed with an `InterruptedException`, for example with `map`, `flatMap` or `fromFuture`, set the
+  flag only on the first call. It is now also set when the supplier throws a `RuntimeException`
+  caused by an `InterruptedException`.
 - **`fun-spring`, `fun-quarkus`: the transaction interceptors no longer hide an interruption**
   (#651). When a method annotated with `@TransactionalResult`, `@TransactionalTry` or, in Spring,
   `@TransactionalValidated` throws an `InterruptedException`, or a checked exception caused by

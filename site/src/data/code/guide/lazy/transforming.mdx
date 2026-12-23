@@ -18,4 +18,12 @@ boolean stillLazy = !config.isEvaluated() && !ds.isEvaluated(); // true
 
 // Only when the terminal value is requested do the suppliers run in sequence
 DataSource live = ds.get(); // evaluates config, then DataSource.connect(...)
+
+// zip / zipWith — combine two independent lazy values
+Lazy<Tuple2<Users, Orders>> both = users.zip(orders);
+Lazy<Report> report = users.zipWith(orders, Report::new);
+
+// sequence — several lazy values into one lazy list
+Lazy<List<Plugin>> plugins = Lazy.sequence(List.of(auth, metrics, audit));
+plugins.get(); // evaluates auth, metrics and audit, in that order
 ```
