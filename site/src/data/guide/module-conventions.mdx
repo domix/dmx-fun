@@ -41,7 +41,7 @@ Key rules:
 - Always apply `dmx-fun.java-module` — this pulls in the convention plugin, the Maven publishing
   configuration, the signing setup, and the JSpecify dependency.
 - Declare the peer dependency as `compileOnly` so users bring their own version.
-- Drive the test dependency version via a Gradle property (e.g. `-PspringVersion=6.1.0`) to enable
+- Drive the test dependency version via a Gradle property (e.g. `-PspringVersion=6.2.19`) to enable
   CI matrix testing, falling back to the version catalog entry.
 
 ### 2. Register in `settings.gradle`

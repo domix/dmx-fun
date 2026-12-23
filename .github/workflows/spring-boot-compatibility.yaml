@@ -5,9 +5,9 @@
 # Triggered on pull requests that touch spring-boot/**, spring/**, the Gradle
 # version catalog, or this workflow file.
 # To run a specific version locally:
-#   ./gradlew :frameworks:spring-boot:test -PspringBootVersion=4.0.0
+#   ./gradlew :frameworks:spring-boot:test -PspringBootVersion=3.5.16
 #
-# Spring Boot 4.x aligns with Spring Framework 7.x (used by this project).
+# The tests run with the Spring Framework version that each Spring Boot version manages.
 name: Spring Boot compatibility
 
 on:
@@ -34,7 +34,9 @@ jobs:
       # A network failure in one version must not cancel the others.
       fail-fast: false
       matrix:
-        spring-boot-version: ['3.3.13', '3.4.13', '3.5.13', '4.1.2']
+        # Every Spring Boot line that supports Java 25, which dmx-fun requires, at its latest
+        # patch. Keep the list equal to the one in spring-boot-sample-compatibility.yaml.
+        spring-boot-version: ['3.5.16', '4.0.11', '4.1.4', '4.2.1']
     name: Spring Boot ${{ matrix.spring-boot-version }}
     steps:
       - uses: actions/checkout@v6.0.2

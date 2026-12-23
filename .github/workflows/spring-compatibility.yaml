@@ -1,11 +1,11 @@
 # Verifies that the fun-spring module remains compatible with multiple Spring Framework
 # versions. Spring is declared as compileOnly so users bring their own version;
-# this matrix catches regressions against older (but still supported) release lines
+# this matrix catches regressions against the other supported release lines
 # before they reach main.
 #
 # Triggered only on pull requests that touch spring/** or this workflow file.
 # To run a specific version locally:
-#   ./gradlew :frameworks:spring:test -PspringVersion=6.1.14
+#   ./gradlew :frameworks:spring:test -PspringVersion=6.2.19
 #
 # Integration tests use Testcontainers + PostgreSQL to validate real rollback/commit
 # behaviour across isolation levels and connection pool semantics that in-memory
@@ -35,11 +35,9 @@ jobs:
       # A network failure in one version must not cancel the others.
       fail-fast: false
       matrix:
-        # Covers all actively supported Spring Framework minor release lines.
-        # Update this list when a new minor is released or an old one reaches end-of-life.
-        # Spring 6.0 OSS support ended 2024-12-31; keep it here until the module
-        # drops support for it explicitly.
-        spring-version: ['6.0.23', '6.1.21', '6.2.9', '7.0.10']
+        # Every Spring Framework line that supports Java 25, which dmx-fun requires, at its latest
+        # patch. Keep the list equal to the one in spring-webflux-compatibility.yaml.
+        spring-version: ['6.2.19', '7.0.12', '7.1.1']
     name: Spring ${{ matrix.spring-version }}
     steps:
       - uses: actions/checkout@v6.0.2

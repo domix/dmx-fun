@@ -65,7 +65,7 @@ Tests use Testcontainers (PostgreSQL 16) — no manual Docker Compose needed.
 ./gradlew :samples:spring-boot-sample:test
 
 # Test against a specific Spring Boot version
-./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.4.13
+./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.5.16
 ```
 
 ## Key design choices
