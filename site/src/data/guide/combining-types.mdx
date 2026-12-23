@@ -29,10 +29,13 @@ and the anti-patterns to avoid.
 | `Option<T>`           | `Try<T>`                  | `option.toTry(exceptionSupplier)`               |
 | `Option<T>`           | `Either<L, T>`            | `option.toEither(leftIfNone)`                   |
 | `Option<T>`           | `Optional<T>`             | `option.toOptional()`                           |
+| `Option<T>`           | `Either<L, T>`            | `Either.fromOption(option, leftSupplier)`       |
+| `Optional<T>`         | `Either<L, T>`            | `Either.fromOptional(optional, leftSupplier)`   |
 | `Try<T>`              | `Result<T, Throwable>`    | `tryValue.toResult()`                           |
 | `Try<T>`              | `Result<T, E>`            | `tryValue.toResult(errorMapper)`                |
 | `Try<T>`              | `Option<T>`               | `tryValue.toOption()`                           |
 | `Try<T>`              | `Either<Throwable, T>`    | `tryValue.toEither()`                           |
+| `Try<T>`              | `Either<L, T>`            | `Either.fromTry(tryValue, leftMapper)`          |
 | `Try<T>`              | `Optional<T>`             | `tryValue.toOptional()`                         |
 | `Result<T, E>`        | `Option<T>`               | `result.toOption()`                             |
 | `Result<T, E>`        | `Try<T>`                  | `result.toTry(errorToThrowable)`                |

@@ -1,0 +1,16 @@
+---
+fileName: 'Demo.java'
+---
+
+```java
+// sequence — List<Either<L, R>> → Either<L, List<R>>
+Either<String, List<Integer>> all = Either.sequence(List.of(
+    Either.<String, Integer>right(1),
+    Either.<String, Integer>right(2)
+)); // Right([1, 2])
+
+// traverse — maps each element and stops at the first Left
+Either<Redirect, List<Page>> pages =
+    Either.traverse(paths, path -> router.resolve(path));
+// Right(pages) if every path resolves to a page, or the first Redirect
+```

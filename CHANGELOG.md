@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`Either`: `sequence`, `traverse`, `zip` and conversions in** (#623). `Either.sequence` and
+  `Either.traverse` turn an `Iterable` or a `Stream` into an `Either<L, List<R>>`, stopping at the
+  first `Left`. `zip` combines two right values into a `Tuple2`. `fromOptional`, `fromOption`,
+  `fromResult` and `fromTry` build an `Either` from the other types; the first two take a
+  `Supplier`, so the left value is computed only when it is needed.
 - **`NonFatal.restoreInterruptIfPresent(Throwable)`** (#651) sets the current thread's interrupt
   flag when the throwable, or one in its cause chain, is an `InterruptedException`. It is for code
   that wraps a checked exception in an unchecked one, and it never rethrows. `Lazy` and

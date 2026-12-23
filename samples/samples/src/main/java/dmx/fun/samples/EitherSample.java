@@ -1,6 +1,7 @@
 package dmx.fun.samples;
 
 import dmx.fun.Either;
+import java.util.List;
 
 /**
  * Demonstrates Either<L, R>: a value that is one of two types with no success/failure semantics.
@@ -38,6 +39,12 @@ public class EitherSample {
         // Map over the right side only
         var mapped = classify("world").map(s -> s + "!");
         IO.println("Mapped right: " + mapped.getRight()); // WORLD!
+
+        // Traverse: collect the right values, stopping at the first Left
+        var words = Either.traverse(List.of("a", "b"), EitherSample::classify);
+        IO.println("All text: " + words.getRight()); // [A, B]
+        var mixed = Either.traverse(List.of("a", "7", "b"), EitherSample::classify);
+        IO.println("Stopped at: " + mixed.getLeft()); // 7
 
         // Pattern match
         switch (classify("7")) {
