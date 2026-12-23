@@ -2,6 +2,7 @@ package dmx.fun.quarkus;
 
 import dmx.fun.Result;
 import dmx.fun.Try;
+import dmx.fun.Validated;
 import jakarta.transaction.Status;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.TransactionalException;
@@ -43,6 +44,19 @@ class TransactionalDmxInterceptorTest {
 
     /** No annotation — predicate always returns false → always commits */
     static class PlainTarget {
+        Object doWork() { return null; }
+    }
+
+    /** Method-level @TransactionalValidated, overriding the type set on the class */
+    @TransactionalValidated(Transactional.TxType.NEVER)
+    static class ValidatedMethodTarget {
+        @TransactionalValidated(Transactional.TxType.MANDATORY)
+        Object doWork() { return null; }
+    }
+
+    /** Class-level @TransactionalValidated */
+    @TransactionalValidated(Transactional.TxType.REQUIRES_NEW)
+    static class ValidatedClassTarget {
         Object doWork() { return null; }
     }
 
@@ -189,6 +203,52 @@ class TransactionalDmxInterceptorTest {
 
         assertThat(tx.commitCount).isEqualTo(0);
         assertThat(tx.rollbackCount).isEqualTo(1);
+    }
+
+    // ── @TransactionalValidated ──────────────────────────────────────────────
+
+    @Test
+    void classValidated_validReturn_commits_withTheTypeOfTheClass() throws Exception {
+        interceptor.intercept(new StubInvocationContext(
+            new ValidatedClassTarget(), doWork(ValidatedClassTarget.class),
+            () -> Validated.valid("value")));
+
+        assertThat(tx.suspendCount).isEqualTo(1);
+        assertThat(tx.commitCount).isEqualTo(1);
+        assertThat(tx.rollbackCount).isEqualTo(0);
+    }
+
+    @Test
+    void classValidated_invalidReturn_rollsBack() throws Exception {
+        interceptor.intercept(new StubInvocationContext(
+            new ValidatedClassTarget(), doWork(ValidatedClassTarget.class),
+            () -> Validated.invalid("error")));
+
+        assertThat(tx.commitCount).isEqualTo(0);
+        assertThat(tx.rollbackCount).isEqualTo(1);
+    }
+
+    @Test
+    void methodValidated_typeOfTheMethod_winsOverTheClass() {
+        var ctx = new StubInvocationContext(
+            new ValidatedMethodTarget(), doWork(ValidatedMethodTarget.class),
+            () -> Validated.valid("value"));
+
+        assertThatThrownBy(() -> interceptor.intercept(ctx))
+            .isInstanceOf(TransactionalException.class)
+            .hasMessageContaining("MANDATORY");
+    }
+
+    @Test
+    void methodValidated_invalidReturn_marksJoinedTxRollbackOnly() throws Exception {
+        tx.statusToReturn = Status.STATUS_ACTIVE;
+
+        interceptor.intercept(new StubInvocationContext(
+            new ValidatedMethodTarget(), doWork(ValidatedMethodTarget.class),
+            () -> Validated.invalid("error")));
+
+        assertThat(tx.beginCount).isEqualTo(0);
+        assertThat(tx.setRollbackOnlyCount).isEqualTo(1);
     }
 
     // ── No annotation — predicate always false ────────────────────────────────

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`TxValidated` and `@TransactionalValidated` in `fun-quarkus`** (#619). The transaction commits on
+  `Valid` and rolls back on `Invalid` or an exception, as in `fun-spring`. A method that returns
+  `Validated` in a class annotated with `@TransactionalResult` or `@TransactionalTry` now also rolls
+  back on `Invalid`; before, it committed.
 - **The same combinator names across `Option`, `Result`, `Try` and `Validated`** (#625).
   `Result` and `Try` have `zipWith`, `map2` and `map3`. `Try` has `peek` and `peekError`, which do
   the same as `onSuccess` and `onFailure`. `Validated` has `recover`, `recoverWith` and `orElse`.

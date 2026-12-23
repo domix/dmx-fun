@@ -52,6 +52,58 @@ class TransactionIntegrationTest {
         assertThat(service.getValue(ID)).isEqualTo(0L);
     }
 
+    // ── TxValidated ──────────────────────────────────────────────────────────
+
+    @Test
+    void txValidated_valid_commitsToDb() throws Exception {
+        assertThat(service.incrementValidatedExecuteValid(ID)).isValid();
+        assertThat(service.getValue(ID)).isEqualTo(1L);
+    }
+
+    @Test
+    void txValidated_invalid_rollsBack() throws Exception {
+        assertThat(service.incrementValidatedExecuteInvalid(ID)).isInvalid();
+        assertThat(service.getValue(ID)).isEqualTo(0L);
+    }
+
+    @Test
+    void txValidated_exception_rollsBack() throws Exception {
+        assertThatThrownBy(() -> service.incrementValidatedExecuteThrowing(ID)).isInstanceOf(IllegalStateException.class);
+        assertThat(service.getValue(ID)).isEqualTo(0L);
+    }
+
+    @Test
+    void txValidated_executeNew_commits_evenWhenOuterIsInvalid() throws Exception {
+        assertThat(service.outerInvalidInnerNewValid(ID)).isInvalid();
+        assertThat(service.getValue(ID)).isEqualTo(1L);
+    }
+
+    // ── @TransactionalValidated ───────────────────────────────────────────────
+
+    @Test
+    void transactionalValidated_valid_commitsToDb() throws Exception {
+        assertThat(service.incrementDeclarativeValidatedValid(ID)).isValid();
+        assertThat(service.getValue(ID)).isEqualTo(1L);
+    }
+
+    @Test
+    void transactionalValidated_invalid_rollsBack() throws Exception {
+        assertThat(service.incrementDeclarativeValidatedInvalid(ID)).isInvalid();
+        assertThat(service.getValue(ID)).isEqualTo(0L);
+    }
+
+    @Test
+    void transactionalValidated_exception_rollsBack() throws Exception {
+        assertThatThrownBy(() -> service.incrementDeclarativeValidatedThrowing(ID)).isInstanceOf(IllegalStateException.class);
+        assertThat(service.getValue(ID)).isEqualTo(0L);
+    }
+
+    @Test
+    void transactionalValidated_requiresNew_commits_evenWhenOuterIsInvalid() throws Exception {
+        assertThat(service.outerInvalidInnerRequiresNewValid(ID)).isInvalid();
+        assertThat(service.getValue(ID)).isEqualTo(1L);
+    }
+
     // ── @TransactionalResult — REQUIRED ──────────────────────────────────────
 
     @Test

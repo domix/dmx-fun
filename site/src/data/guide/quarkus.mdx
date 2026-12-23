@@ -1,6 +1,6 @@
 ---
 title: "Quarkus Integration — Developer Guide"
-description: "How to use TxResult and TxTry for programmatic transaction management, and @TransactionalResult and @TransactionalTry for declarative CDI-interceptor-based transaction management in Quarkus: rollback on error without relying on exceptions."
+description: "How to use TxResult, TxTry, and TxValidated for programmatic transaction management, and @TransactionalResult, @TransactionalTry, and @TransactionalValidated for declarative CDI-interceptor-based transaction management in Quarkus: rollback on error without relying on exceptions."
 order: 17
 h1: "Quarkus Integration"
 ---
@@ -8,10 +8,12 @@ h1: "Quarkus Integration"
 import {Content as Dependency}             from '../code/guide/quarkus/dependency.mdx';
 import {Content as TxResultSnippet}        from '../code/guide/quarkus/tx-result.mdx';
 import {Content as TxTrySnippet}           from '../code/guide/quarkus/tx-try.mdx';
+import {Content as TxValidatedSnippet}     from '../code/guide/quarkus/tx-validated.mdx';
 import {Content as ExecuteNew}             from '../code/guide/quarkus/execute-new.mdx';
 import {Content as VsTransactional}        from '../code/guide/quarkus/vs-transactional.mdx';
 import {Content as TransactionalResult}    from '../code/guide/quarkus/transactional-result.mdx';
 import {Content as TransactionalTry}       from '../code/guide/quarkus/transactional-try.mdx';
+import {Content as TransactionalValidated} from '../code/guide/quarkus/transactional-validated.mdx';
 import {Content as TxTypePropagation}      from '../code/guide/quarkus/tx-type-propagation.mdx';
 import {Content as ProgrammaticVsDeclarative} from '../code/guide/quarkus/programmatic-vs-declarative.mdx';
 
@@ -20,19 +22,19 @@ import {Content as ProgrammaticVsDeclarative} from '../code/guide/quarkus/progra
 > proceed with care and [report any issues](https://github.com/domix/dmx-fun/issues) you
 > find — feedback is very welcome and helps drive the module forward.
 
-The `fun-quarkus` module adds first-class Quarkus transaction support for `Result<V,E>` and
-`Try<V>`. It is an **optional** dependency — the core `fun` library has no runtime dependency
+The `fun-quarkus` module adds first-class Quarkus transaction support for `Result<V,E>`,
+`Try<V>`, and `Validated<E,A>`. It is an **optional** dependency — the core `fun` library has no runtime dependency
 on Quarkus.
 
 ## The problem
 
 Quarkus's `@Transactional` (backed by Narayana JTA) rolls back only when an unchecked
-exception escapes the annotated method. `Result` and `Try` capture failure as return values,
-so no exception escapes — and the transaction commits even when the operation failed,
+exception escapes the annotated method. `Result`, `Try`, and `Validated` capture failure as return
+values, so no exception escapes — and the transaction commits even when the operation failed,
 silently persisting partial writes.
 
-`TxResult` and `TxTry` solve this by inspecting the return value: an error or failure
-outcome marks the transaction for rollback before Narayana commits.
+`TxResult`, `TxTry`, and `TxValidated` solve this by inspecting the return value: an error,
+failure, or invalid outcome marks the transaction for rollback before Narayana commits.
 
 ## Adding the dependency
 
@@ -88,7 +90,24 @@ is `isFailure()`.
 
 `TxTry` also provides `executeNew()` with the same REQUIRES_NEW semantics described above.
 
-## `TxResult` vs `TxTry` vs `@Transactional`
+## `TxValidated`
+
+Wraps a `Validated<E,A>`-returning action in a JTA-managed transaction. Rolls back when the
+result is `isInvalid()`.
+
+<TxValidatedSnippet/>
+
+**Rollback contract:**
+
+| Outcome | Transaction |
+|---|---|
+| Action returns `Validated.isValid()` | Commits |
+| Action returns `Validated.isInvalid()` | Rolls back |
+| Action throws an unchecked exception | Rolls back, rethrows |
+
+`TxValidated` also provides `executeNew()` with the same REQUIRES_NEW semantics described above.
+
+## `TxResult` vs `TxTry` vs `TxValidated` vs `@Transactional`
 
 <VsTransactional/>
 
@@ -96,29 +115,30 @@ is `isFailure()`.
 
 - Prefer `TxResult` / `@TransactionalResult` when your pipeline returns `Result<V,E>` for typed domain errors.
 - Choose `TxTry` / `@TransactionalTry` when your pipeline uses `Try<V>` to wrap exception-throwing code.
+- Use `TxValidated` / `@TransactionalValidated` when your pipeline accumulates errors in `Validated<E,A>`.
 - Fall back to `@Transactional` when the method has no dmx-fun return type and rollback on
   unchecked exception is sufficient (void methods, simple queries).
 
 ---
 
-## Declarative style with `@TransactionalResult` and `@TransactionalTry`
+## Declarative style with `@TransactionalResult`, `@TransactionalTry`, and `@TransactionalValidated`
 
 If you prefer annotation-driven transaction demarcation — the same style as Quarkus's own
-`@Transactional` — `fun-quarkus` ships two CDI interceptor binding annotations backed by
+`@Transactional` — `fun-quarkus` ships three CDI interceptor binding annotations backed by
 `TransactionalDmxInterceptor`. They carry the same rollback contract as their programmatic
 counterparts.
 
 ### How the interceptor routing works
 
-Both `@TransactionalResult` and `@TransactionalTry` carry the package-private
+`@TransactionalResult`, `@TransactionalTry`, and `@TransactionalValidated` carry the package-private
 `@DmxTransactionalBinding` meta-annotation. Per CDI §2.7.1.1, an interceptor binding may
 transitively declare another interceptor binding, so `TransactionalDmxInterceptor` — which
-is bound to `@DmxTransactionalBinding` — activates for methods annotated with either one,
-without needing two separate interceptor classes.
+is bound to `@DmxTransactionalBinding` — activates for methods annotated with any of them,
+without needing separate interceptor classes.
 
-At runtime the interceptor inspects the method's return value: if `@TransactionalResult` is
-present it checks `Result#isError()`; if `@TransactionalTry` is present it checks
-`Try#isFailure()`. Either way, a truthy result triggers a rollback (or marks the joined
+At runtime the interceptor inspects the method's return value, whichever of the annotations is
+present: it checks `Result#isError()`, `Try#isFailure()`, or `Validated#isInvalid()` according
+to the type of the value. A truthy result triggers a rollback (or marks the joined
 transaction rollback-only when the method joined an existing transaction).
 
 ### `@TransactionalResult`
@@ -141,9 +161,19 @@ transaction rollback-only when the method joined an existing transaction).
 | Returns `Try.isFailure()` | Rolls back |
 | Throws unchecked exception | Rolls back, rethrows |
 
+### `@TransactionalValidated`
+
+<TransactionalValidated/>
+
+| Outcome | Transaction |
+|---|---|
+| Returns `Validated.isValid()` | Commits |
+| Returns `Validated.isInvalid()` | Rolls back |
+| Throws unchecked exception | Rolls back, rethrows |
+
 ### Propagation semantics (`TxType`)
 
-Both annotations accept an optional `value()` attribute of type `Transactional.TxType`
+The three annotations accept an optional `value()` attribute of type `Transactional.TxType`
 (default `REQUIRED`). The interceptor reads this value at runtime and applies the
 corresponding JTA propagation behaviour.
 
@@ -165,7 +195,7 @@ transaction is guaranteed to roll back when it eventually closes.
 
 ### Annotation placement
 
-Both annotations can be placed on a **method** or on a **class**. Class-level placement
+The annotations can be placed on a **method** or on a **class**. Class-level placement
 applies the binding to every method on that class:
 
 ```java
@@ -181,11 +211,11 @@ public class OrderService {
 
 <ProgrammaticVsDeclarative/>
 
-Choose **programmatic** (`TxResult` / `TxTry`) when:
+Choose **programmatic** (`TxResult` / `TxTry` / `TxValidated`) when:
 - You want an explicit, testable object — straightforward to unit-test by passing a stub `TransactionManager`.
 - The service class already has `@Inject` dependencies and adding one more is natural.
 
-Choose **declarative** (`@TransactionalResult` / `@TransactionalTry`) when:
+Choose **declarative** (`@TransactionalResult` / `@TransactionalTry` / `@TransactionalValidated`) when:
 - You prefer the familiar `@Transactional` annotation style and want no extra field in the bean.
 - The method is already a CDI bean and Arc proxy overhead is acceptable.
 

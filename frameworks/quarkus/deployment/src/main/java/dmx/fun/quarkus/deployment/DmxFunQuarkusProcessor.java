@@ -3,6 +3,7 @@ package dmx.fun.quarkus.deployment;
 import dmx.fun.quarkus.TransactionalDmxInterceptor;
 import dmx.fun.quarkus.TxResult;
 import dmx.fun.quarkus.TxTry;
+import dmx.fun.quarkus.TxValidated;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
@@ -12,7 +13,7 @@ import org.jspecify.annotations.NullMarked;
  * Quarkus build-time processor for the {@code dmx-fun-quarkus} extension.
  *
  * <p>Registers the extension feature flag and ensures that {@link TxResult},
- * {@link TxTry}, and {@link TransactionalDmxInterceptor} are not removed by
+ * {@link TxTry}, {@link TxValidated}, and {@link TransactionalDmxInterceptor} are not removed by
  * Arc's bean removal optimisation, even when no injection point references them
  * directly.
  */
@@ -32,8 +33,8 @@ public class DmxFunQuarkusProcessor {
     }
 
     /**
-     * Marks {@link TxResult}, {@link TxTry}, and {@link TransactionalDmxInterceptor}
-     * as unremovable so Arc retains them regardless of whether a direct injection
+     * Marks {@link TxResult}, {@link TxTry}, {@link TxValidated}, and
+     * {@link TransactionalDmxInterceptor} as unremovable so Arc retains them regardless of whether a direct injection
      * point exists.
      *
      * @return the {@link AdditionalBeanBuildItem} registering the beans
@@ -42,7 +43,7 @@ public class DmxFunQuarkusProcessor {
     AdditionalBeanBuildItem additionalBeans() {
         return AdditionalBeanBuildItem.builder()
             .setUnremovable()
-            .addBeanClasses(TxResult.class, TxTry.class, TransactionalDmxInterceptor.class)
+            .addBeanClasses(TxResult.class, TxTry.class, TxValidated.class, TransactionalDmxInterceptor.class)
             .build();
     }
 }

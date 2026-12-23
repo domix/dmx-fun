@@ -53,6 +53,7 @@ import java.lang.annotation.Target;
  * </ul>
  *
  * @see TransactionalResult
+ * @see TransactionalValidated
  * @see TransactionalDmxInterceptor
  */
 @DmxTransactionalBinding
