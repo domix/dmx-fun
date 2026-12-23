@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -987,5 +989,62 @@ class ValidatedTest {
                 null
             )
         ).isInstanceOf(NullPointerException.class);
+    }
+
+    // ---------- recover / recoverWith / orElse ----------
+
+    @Nested
+    class Recovery {
+
+        private final Validated<String, Integer> valid = Validated.valid(1);
+        private final Validated<String, Integer> invalid = Validated.invalid("err");
+
+        @Test
+        void recover_shouldMapTheError_onlyWhenInvalid() {
+            assertThat(invalid.recover(String::length)).isEqualTo(Validated.valid(3));
+            assertThat(valid.recover(_ -> { throw new AssertionError("must not be called"); })).isSameAs(valid);
+        }
+
+        @Test
+        void recoverWith_shouldReplaceTheInvalid_onlyWhenInvalid() {
+            assertThat(invalid.recoverWith(e -> Validated.valid(e.length()))).isEqualTo(Validated.valid(3));
+            assertThat(invalid.recoverWith(e -> Validated.invalid("still " + e))).isEqualTo(Validated.invalid("still err"));
+            assertThat(valid.recoverWith(_ -> { throw new AssertionError("must not be called"); })).isSameAs(valid);
+        }
+
+        @Test
+        void orElse_shouldReturnTheAlternative_onlyWhenInvalid() {
+            var other = Validated.<String, Integer>invalid("other");
+            assertThat(invalid.orElse(valid)).isSameAs(valid);
+            assertThat(invalid.orElse(other)).isSameAs(other);
+            assertThat(valid.orElse(other)).isSameAs(valid);
+        }
+
+        @Test
+        void orElse_supplier_shouldBeCalledOnlyWhenInvalid() {
+            assertThat(invalid.orElse(() -> valid)).isSameAs(valid);
+            assertThat(valid.orElse(() -> { throw new AssertionError("must not be called"); })).isSameAs(valid);
+        }
+
+        @Test
+        void nullArguments_shouldThrowNPE_onBothTracks() {
+            for (var v : List.of(valid, invalid)) {
+                assertNpe(() -> v.recover(null), "rescue");
+                assertNpe(() -> v.recoverWith(null), "rescue");
+                assertNpe(() -> v.orElse((Validated<String, Integer>) null), "alternative");
+                assertNpe(() -> v.orElse((Supplier<Validated<String, Integer>>) null), "alternative");
+            }
+        }
+
+        @Test
+        void nullResults_shouldThrowNPE() {
+            assertNpe(() -> invalid.recover(_ -> null), "rescue returned null");
+            assertNpe(() -> invalid.recoverWith(_ -> null), "rescue returned null");
+            assertNpe(() -> invalid.orElse(() -> null), "alternative returned null");
+        }
+
+        private static void assertNpe(ThrowingCallable call, String message) {
+            assertThatThrownBy(call).isInstanceOf(NullPointerException.class).hasMessage(message);
+        }
     }
 }

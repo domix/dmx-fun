@@ -2,6 +2,7 @@ package dmx.fun;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.CompletionException;
@@ -1625,4 +1626,35 @@ class TryTest {
         assertThat(Thread.interrupted()).isTrue();
     }
 
+    // ---------- peek / peekError ----------
+
+    @Test
+    void peek_and_peekError_shouldRunOnlyOnTheirTrack_andReturnThis() {
+        var seen = new ArrayList<Object>();
+        var boom = new IllegalStateException("boom");
+        var success = Try.success(1);
+        var failure = Try.<Integer>failure(boom);
+
+        assertThat(success.peek(seen::add).peekError(seen::add)).isSameAs(success);
+        assertThat(seen).containsExactly(1);
+        assertThat(failure.peek(seen::add).peekError(seen::add)).isSameAs(failure);
+        assertThat(seen).containsExactly(1, boom);
+    }
+
+    @Test
+    void peek_and_peekError_shouldNotCaptureExceptionsFromTheAction() {
+        var boom = new IllegalStateException("boom");
+        assertThatThrownBy(() -> Try.success(1).peek(_ -> { throw boom; })).isSameAs(boom);
+        assertThatThrownBy(() -> Try.failure(new RuntimeException()).peekError(_ -> { throw boom; })).isSameAs(boom);
+    }
+
+    @Test
+    void peek_and_peekError_shouldThrowNPE_whenActionIsNull_onBothTracks() {
+        for (var t : List.of(Try.success(1), Try.<Integer>failure(new RuntimeException()))) {
+            assertThatThrownBy(() -> t.peek(null))
+                .isInstanceOf(NullPointerException.class).hasMessage("action");
+            assertThatThrownBy(() -> t.peekError(null))
+                .isInstanceOf(NullPointerException.class).hasMessage("action");
+        }
+    }
 }

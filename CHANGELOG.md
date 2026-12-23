@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The same combinator names across `Option`, `Result`, `Try` and `Validated`** (#625).
+  `Result` and `Try` have `zipWith`, `map2` and `map3`. `Try` has `peek` and `peekError`, which do
+  the same as `onSuccess` and `onFailure`. `Validated` has `recover`, `recoverWith` and `orElse`.
 - **Spring MVC controllers can return `Either`** (#616). With `fun-spring-boot`, a `Right` responds
   200 and a `Left` responds 422, each with the unwrapped value as the body.
   `dmx.fun.mvc.either-handler.left-status` sets another status for `Left`. Before, an application
