@@ -2,6 +2,7 @@ package dmx.fun;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -176,6 +177,77 @@ class NonEmptyListTest {
         NonEmptyList<String> nel = NonEmptyList.of("a", List.of("b"));
         assertThatThrownBy(() -> nel.map(s -> null))
             .isInstanceOf(NullPointerException.class);
+    }
+
+    // -------------------------------------------------------------------------
+    // flatMap()
+    // -------------------------------------------------------------------------
+
+    @Test
+    void flatMap_shouldConcatenateMappedLists_inOrder() {
+        var nel = NonEmptyList.of(1, List.of(2, 3)).flatMap(n -> NonEmptyList.of(n, List.of(n * 10)));
+        assertThat(nel).isEqualTo(NonEmptyList.of(1, List.of(10, 2, 20, 3, 30)));
+    }
+
+    @Test
+    void flatMap_shouldWorkOnSingleton() {
+        assertThat(NonEmptyList.singleton("a").flatMap(s -> NonEmptyList.singleton(s + "!")))
+            .isEqualTo(NonEmptyList.singleton("a!"));
+    }
+
+    @Test
+    void flatMap_shouldReturnUnmodifiableTail() {
+        var tail = NonEmptyList.of(1, List.of(2)).flatMap(NonEmptyList::singleton).tail();
+        assertThatThrownBy(() -> tail.add(3)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void flatMap_shouldSatisfyTheMonadLaws() {
+        Function<Integer, NonEmptyList<Integer>> f = n -> NonEmptyList.of(n, List.of(n + 1));
+        Function<Integer, NonEmptyList<Integer>> g = n -> NonEmptyList.of(n * 2, List.of(n * 3));
+        var nel = NonEmptyList.of(1, List.of(5, 9));
+
+        assertThat(NonEmptyList.singleton(7).flatMap(f)).isEqualTo(f.apply(7));
+        assertThat(nel.flatMap(NonEmptyList::singleton)).isEqualTo(nel);
+        assertThat(nel.flatMap(f).flatMap(g)).isEqualTo(nel.flatMap(n -> f.apply(n).flatMap(g)));
+    }
+
+    @Test
+    void flatMap_shouldThrowNPE_whenMapperIsNull_orReturnsNull() {
+        var nel = NonEmptyList.of(1, List.of(2));
+        assertThatThrownBy(() -> nel.flatMap(null))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("mapper");
+        assertThatThrownBy(() -> nel.flatMap(_ -> null))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("mapper");
+        assertThatThrownBy(() -> nel.flatMap(n -> n == 1 ? NonEmptyList.singleton(n) : null))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("mapper");
+    }
+
+    // -------------------------------------------------------------------------
+    // filter()
+    // -------------------------------------------------------------------------
+
+    @Test
+    void filter_shouldKeepMatchingElements_inOrder() {
+        assertThat(NonEmptyList.of(1, List.of(2, 3, 4)).filter(n -> n % 2 == 0))
+            .isEqualTo(Option.some(NonEmptyList.of(2, List.of(4))));
+    }
+
+    @Test
+    void filter_shouldKeepDuplicates_andTheHead() {
+        assertThat(NonEmptyList.of(1, List.of(2, 1)).filter(n -> n == 1))
+            .isEqualTo(Option.some(NonEmptyList.of(1, List.of(1))));
+    }
+
+    @Test
+    void filter_shouldReturnNone_whenNothingMatches() {
+        assertThat(NonEmptyList.of(1, List.of(2)).filter(n -> n > 10)).isEqualTo(Option.none());
+    }
+
+    @Test
+    void filter_shouldThrowNPE_whenPredicateIsNull() {
+        assertThatThrownBy(() -> NonEmptyList.singleton(1).filter(null))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("predicate");
     }
 
     // -------------------------------------------------------------------------
@@ -724,6 +796,28 @@ class NonEmptyListTest {
         Option<NonEmptyList<String>> result =
             NonEmptyList.sequence(NonEmptyList.singleton(Option.<String>none()));
         assertThat(result.isEmpty()).isTrue();
+    }
+
+    // -------------------------------------------------------------------------
+    // sequenceOption(NonEmptyList<Option<T>>)
+    // -------------------------------------------------------------------------
+
+    @Test
+    void sequenceOption_allSome_shouldReturnSome() {
+        var nel = NonEmptyList.of(Option.some(1), List.of(Option.some(2)));
+        assertThat(NonEmptyList.sequenceOption(nel)).isEqualTo(Option.some(NonEmptyList.of(1, List.of(2))));
+    }
+
+    @Test
+    void sequenceOption_withNone_shouldReturnNone() {
+        var nel = NonEmptyList.of(Option.some(1), List.of(Option.<Integer>none()));
+        assertThat(NonEmptyList.sequenceOption(nel)).isEqualTo(Option.none());
+    }
+
+    @Test
+    void sequenceOption_shouldThrowNPE_whenNelIsNull() {
+        assertThatThrownBy(() -> NonEmptyList.sequenceOption(null))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("nel");
     }
 
     // -------------------------------------------------------------------------
