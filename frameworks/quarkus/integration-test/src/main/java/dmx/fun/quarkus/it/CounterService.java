@@ -2,10 +2,13 @@ package dmx.fun.quarkus.it;
 
 import dmx.fun.Result;
 import dmx.fun.Try;
+import dmx.fun.Validated;
 import dmx.fun.quarkus.TransactionalResult;
 import dmx.fun.quarkus.TransactionalTry;
+import dmx.fun.quarkus.TransactionalValidated;
 import dmx.fun.quarkus.TxResult;
 import dmx.fun.quarkus.TxTry;
+import dmx.fun.quarkus.TxValidated;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -23,6 +26,9 @@ public class CounterService {
 
     @Inject
     TxTry txTry;
+
+    @Inject
+    TxValidated txValidated;
 
     /** Self-reference through the CDI proxy so interceptors fire on internal calls. */
     @Inject
@@ -108,6 +114,64 @@ public class CounterService {
             Try.of(() -> getAndIncrement(id))
                .flatMap(_ -> Try.failure(new RuntimeException("forced failure")))
         );
+    }
+
+    public Validated<String, Long> incrementValidatedExecuteValid(long id) {
+        return txValidated.execute(() -> Validated.fromResult(increment(id)));
+    }
+
+    public Validated<String, Long> incrementValidatedExecuteInvalid(long id) {
+        return txValidated.execute(() ->
+            Validated.fromResult(increment(id))
+                .flatMap(_ -> Validated.invalid("forced invalid"))
+        );
+    }
+
+    public Validated<String, Long> incrementValidatedExecuteThrowing(long id) {
+        return txValidated.execute(() -> {
+            increment(id);
+            throw new IllegalStateException("forced exception");
+        });
+    }
+
+    /** The inner executeNew commits on its own; the outer Invalid cannot undo it. */
+    public Validated<String, Long> outerInvalidInnerNewValid(long id) {
+        return txValidated.execute(() -> {
+            txValidated.executeNew(() -> Validated.fromResult(increment(id)));
+            return Validated.invalid("outer forced invalid");
+        });
+    }
+
+    // ── @TransactionalValidated ───────────────────────────────────────────────
+
+    @TransactionalValidated
+    public Validated<String, Long> incrementDeclarativeValidatedValid(long id) {
+        return Validated.fromResult(increment(id));
+    }
+
+    @TransactionalValidated
+    public Validated<String, Long> incrementDeclarativeValidatedInvalid(long id) {
+        return Validated.fromResult(increment(id))
+            .flatMap(_ -> Validated.invalid("declarative invalid"));
+    }
+
+    @TransactionalValidated
+    public Validated<String, Long> incrementDeclarativeValidatedThrowing(long id) {
+        increment(id);
+        throw new IllegalStateException("declarative exception");
+    }
+
+    @TransactionalValidated(Transactional.TxType.REQUIRES_NEW)
+    public Validated<String, Long> incrementDeclarativeValidatedRequiresNew(long id) {
+        return Validated.fromResult(increment(id));
+    }
+
+    /** The inner REQUIRES_NEW commits on its own; the outer Invalid cannot undo it. */
+    public Validated<String, Long> outerInvalidInnerRequiresNewValid(long id) {
+        return txValidated.execute(() -> {
+            self.incrementDeclarativeValidatedRequiresNew(id);
+            return Validated.invalid("outer forced invalid");
+        });
     }
 
     // ── @TransactionalResult — REQUIRED (default) ─────────────────────────────

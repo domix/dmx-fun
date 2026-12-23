@@ -35,6 +35,7 @@ import org.jspecify.annotations.Nullable;
  * }</pre>
  *
  * @see TxResult
+ * @see TxValidated
  * @see TransactionalTry
  */
 @NullMarked

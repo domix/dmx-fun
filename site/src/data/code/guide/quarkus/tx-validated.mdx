@@ -1,0 +1,21 @@
+---
+fileName: 'RegistrationService.java'
+---
+
+```java
+@ApplicationScoped
+public class RegistrationService {
+    @Inject TxValidated tx;
+    @Inject UserRepository repo;
+
+    public Validated<NonEmptyList<String>, User> register(RegistrationRequest req) {
+        return tx.execute(() ->
+            validateName(req)
+                .combine(validateEmail(req), NonEmptyList::concat, UserDraft::new)
+                .flatMap(repo::save)  // Validated<NonEmptyList<String>, User>
+        );
+        // • Valid(user)     → transaction commits
+        // • Invalid(errors) → transaction rolls back; partial writes undone
+    }
+}
+```
