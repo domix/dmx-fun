@@ -25,6 +25,8 @@ import org.jspecify.annotations.NullMarked;
  *   <tr><td>{@code Try<V>}</td><td>{@code <f><value>v</value></f>}</td><td>{@code <f><error>msg</error></f>}</td></tr>
  *   <tr><td>{@code Either<L,R>}</td><td>{@code <f><right>r</right></f>}</td><td>{@code <f><left>l</left></f>}</td></tr>
  *   <tr><td>{@code NonEmptyList<T>}</td><td>{@code <f><item>a</item><item>b</item></f>}</td><td>—</td></tr>
+ *   <tr><td>{@code NonEmptySet<T>}</td><td>{@code <f><item>a</item><item>b</item></f>}</td><td>—</td></tr>
+ *   <tr><td>{@code NonEmptyMap<K,V>}</td><td>{@code <f><entry><key>k</key><value>v</value></entry></f>}</td><td>—</td></tr>
  * </table>
  */
 @NullMarked
@@ -44,7 +46,9 @@ public final class DmxFunXmlAdapters {
             new ResultXmlAdapter(),
             new TryXmlAdapter(),
             new EitherXmlAdapter(),
-            new NonEmptyListXmlAdapter()
+            new NonEmptyListXmlAdapter(),
+            new NonEmptySetXmlAdapter(),
+            new NonEmptyMapXmlAdapter()
         };
     }
 }

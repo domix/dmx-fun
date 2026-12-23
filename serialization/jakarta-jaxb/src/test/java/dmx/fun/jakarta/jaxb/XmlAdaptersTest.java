@@ -2,6 +2,8 @@ package dmx.fun.jakarta.jaxb;
 
 import dmx.fun.Either;
 import dmx.fun.NonEmptyList;
+import dmx.fun.NonEmptyMap;
+import dmx.fun.NonEmptySet;
 import dmx.fun.Option;
 import dmx.fun.Result;
 import dmx.fun.Try;
@@ -15,6 +17,8 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -29,8 +33,8 @@ class XmlAdaptersTest {
     // -----------------------------------------------------------------------
 
     @Test
-    void allReturnsFiveAdapters() {
-        assertThat(DmxFunXmlAdapters.all()).hasSize(5);
+    void allReturnsSevenAdapters() {
+        assertThat(DmxFunXmlAdapters.all()).hasSize(7);
     }
 
     // -----------------------------------------------------------------------
@@ -402,6 +406,137 @@ class XmlAdaptersTest {
             assertThatThrownBy(() -> unmarshaller.unmarshal(new StringReader("<record><tags/></record>")))
                 .isInstanceOf(UnmarshalException.class)
                 .hasRootCauseInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // NonEmptySet and NonEmptyMap
+    // -----------------------------------------------------------------------
+
+    @XmlRootElement(name = "record")
+    @XmlAccessorType(XmlAccessType.FIELD)
+    static class NonEmptyRecord {
+        @XmlJavaTypeAdapter(NonEmptySetXmlAdapter.class)
+        NonEmptySet<String> set;
+        @XmlJavaTypeAdapter(NonEmptyMapXmlAdapter.class)
+        NonEmptyMap<String, String> map;
+    }
+
+    private static String write(NonEmptyRecord record) throws Exception {
+        var xml = new StringWriter();
+        JAXBContext.newInstance(NonEmptyRecord.class).createMarshaller().marshal(record, xml);
+        return xml.toString();
+    }
+
+    private static NonEmptyRecord read(String content) throws Exception {
+        var unmarshaller = JAXBContext.newInstance(NonEmptyRecord.class).createUnmarshaller();
+        unmarshaller.setEventHandler(_ -> false);
+        return (NonEmptyRecord) unmarshaller.unmarshal(new StringReader("<record>" + content + "</record>"));
+    }
+
+    private static String nil(String name) {
+        return "<" + name + " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:nil=\"true\"/>";
+    }
+
+    private static void assertReadFails(String content, String message) {
+        assertThatThrownBy(() -> read(content))
+            .isInstanceOf(UnmarshalException.class)
+            .hasRootCauseInstanceOf(IllegalArgumentException.class)
+            .hasRootCauseMessage(message);
+    }
+
+    @Nested
+    class NonEmptySetXmlAdapterTests {
+
+        private final NonEmptySetXmlAdapter adapter = new NonEmptySetXmlAdapter();
+
+        @Test
+        void roundTripsThroughJaxbHeadFirst() throws Exception {
+            var xml = "<set><item>zulu</item><item>mike</item><item>alpha</item></set>";
+            var record = read(xml);
+
+            assertThat(record.set.head()).isEqualTo("zulu");
+            assertThat(record.set.toSet()).containsExactly("zulu", "mike", "alpha");
+            assertThat(write(record)).contains(xml);
+        }
+
+        @Test
+        void repeatedItemsCollapse() throws Exception {
+            assertThat(read("<set><item>b</item><item>a</item><item>b</item></set>").set.toSet())
+                .containsExactly("b", "a");
+        }
+
+        @Test
+        void elementWithoutItemsFails() {
+            assertReadFails("<set/>", "Cannot deserialize XML element without <item> children as NonEmptySet");
+        }
+
+        @Test
+        void nilItemFails_butEmptyItemIsAnEmptyString() throws Exception {
+            assertReadFails("<set><item>a</item>" + nil("item") + "</set>",
+                "Cannot deserialize NonEmptySet with a null <item>");
+            assertThat(read("<set><item/></set>").set.toSet()).containsExactly("");
+        }
+
+        @Test
+        void elementsWithTheSameStringFormFail() {
+            var set = NonEmptySet.<Object>of(1, Set.of("1"));
+            assertThatThrownBy(() -> adapter.marshal(set))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'1'");
+        }
+
+        @Test
+        void nullMarshalsToNull_andFailsToUnmarshal() throws Exception {
+            assertThat(adapter.marshal(null)).isNull();
+            assertThatThrownBy(() -> adapter.unmarshal(null)).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
+    class NonEmptyMapXmlAdapterTests {
+
+        private final NonEmptyMapXmlAdapter adapter = new NonEmptyMapXmlAdapter();
+
+        @Test
+        void roundTripsThroughJaxbHeadFirst() throws Exception {
+            var xml = "<map><entry><key>zulu</key><value>1</value></entry>"
+                + "<entry><key>mike</key><value>2</value></entry>"
+                + "<entry><key>alpha</key><value>3</value></entry></map>";
+            var record = read(xml);
+
+            assertThat(record.map.headKey()).isEqualTo("zulu");
+            assertThat(record.map.toMap()).containsExactly(
+                Map.entry("zulu", "1"), Map.entry("mike", "2"), Map.entry("alpha", "3"));
+            assertThat(write(record)).contains(xml);
+        }
+
+        @Test
+        void elementWithoutEntriesFails() {
+            assertReadFails("<map/>", "Cannot deserialize XML element without <entry> children as NonEmptyMap");
+        }
+
+        @Test
+        void entryWithoutKeyOrValueFails() {
+            var message = "Cannot deserialize NonEmptyMap with an <entry> without <key> or <value>";
+            assertReadFails("<map><entry><value>1</value></entry></map>", message);
+            assertReadFails("<map><entry><key>a</key></entry></map>", message);
+            assertReadFails("<map><entry>" + nil("key") + "<value>1</value></entry></map>", message);
+            assertReadFails("<map><entry><key>a</key>" + nil("value") + "</entry></map>", message);
+        }
+
+        @Test
+        void keysWithTheSameStringFormFail() {
+            var map = NonEmptyMap.<Object, String>of(1, "number", Map.of("1", "text"));
+            assertThatThrownBy(() -> adapter.marshal(map))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'1'");
+        }
+
+        @Test
+        void nullMarshalsToNull_andFailsToUnmarshal() throws Exception {
+            assertThat(adapter.marshal(null)).isNull();
+            assertThatThrownBy(() -> adapter.unmarshal(null)).isInstanceOf(IllegalArgumentException.class);
         }
     }
 }

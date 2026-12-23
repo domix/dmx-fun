@@ -27,6 +27,8 @@ import org.jspecify.annotations.NullMarked;
  *   <tr><td>{@code Tuple3<A,B,C>}</td><td>{@code {"_1":…,"_2":…,"_3":…}}</td><td>—</td></tr>
  *   <tr><td>{@code Tuple4<A,B,C,D>}</td><td>{@code {"_1":…,"_2":…,"_3":…,"_4":…}}</td><td>—</td></tr>
  *   <tr><td>{@code NonEmptyList<T>}</td><td>{@code [head,…tail]}</td><td>—</td></tr>
+ *   <tr><td>{@code NonEmptySet<T>}</td><td>{@code [head,…rest]}</td><td>—</td></tr>
+ *   <tr><td>{@code NonEmptyMap<K,V>}</td><td>{@code {"headKey":…,…}}</td><td>—</td></tr>
  * </table>
  */
 @NullMarked
@@ -50,7 +52,9 @@ public final class DmxFunJsonbAdapters {
             new Tuple2JsonbAdapter(),
             new Tuple3JsonbAdapter(),
             new Tuple4JsonbAdapter(),
-            new NonEmptyListJsonbAdapter()
+            new NonEmptyListJsonbAdapter(),
+            new NonEmptySetJsonbAdapter(),
+            new NonEmptyMapJsonbAdapter()
         };
     }
 }
