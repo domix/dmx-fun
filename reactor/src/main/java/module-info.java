@@ -3,8 +3,8 @@
  *
  * <p>Provides idiomatic, explicit conversions between Reactor's
  * {@link reactor.core.publisher.Mono} and dmx-fun's {@link dmx.fun.Option},
- * {@link dmx.fun.Result}, and {@link dmx.fun.Try}, so absence, failure, and
- * exceptions are modeled as values at reactive boundaries instead of being
+ * {@link dmx.fun.Result}, {@link dmx.fun.Try}, and {@link dmx.fun.Either}, so absence,
+ * failure, and exceptions are modeled as values at reactive boundaries instead of being
  * reconstructed from ad-hoc conversion code.
  */
 // Mono appears in the public API of ReactorFun, so requires-transitive is correct.

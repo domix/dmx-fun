@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`WebfluxFun.fromEither` and `WebfluxEntity.fromEither`** (#617) map an `Either` with the same
   convention as Spring MVC: `Right` responds 200, `Left` responds 422, and an empty `Mono` responds
   404. Overloads take a mapper for the `Left`, and in `WebfluxFun` also one for the `Right`.
+- **`Either` conversions in `ReactorFun`** (#618). `toMono(either, leftMapper)` turns a `Left` into
+  an error signal, and `toMonoEither` turns an error signal or an empty `Mono` into a `Left`.
+  `toEither` is the blocking variant.
 - **`Either`: `sequence`, `traverse`, `zip` and conversions in** (#623). `Either.sequence` and
   `Either.traverse` turn an `Iterable` or a `Stream` into an `Either<L, List<R>>`, stopping at the
   first `Left`. `zip` combines two right values into a `Tuple2`. `fromOptional`, `fromOption`,

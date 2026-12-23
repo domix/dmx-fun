@@ -1,5 +1,6 @@
 package dmx.fun.reactor;
 
+import dmx.fun.Either;
 import dmx.fun.Option;
 import dmx.fun.Result;
 import dmx.fun.Try;
@@ -142,6 +143,72 @@ class ReactorFunTest {
     void toMonoOption_error_propagates() {
         StepVerifier.create(ReactorFun.toMonoOption(Mono.error(BOOM)))
             .verifyError(IllegalStateException.class);
+    }
+
+    // ── Either ─────────────────────────────────────────────────────────────────
+
+    @Test
+    void toMonoEither_value_isRight() {
+        StepVerifier.create(ReactorFun.toMonoEither(Mono.just("x"), Throwable::getMessage))
+            .expectNext(Either.right("x"))
+            .verifyComplete();
+    }
+
+    @Test
+    void toMonoEither_error_isLeftWithMappedCause() {
+        StepVerifier.create(ReactorFun.toMonoEither(Mono.<String>error(BOOM), Throwable::getMessage))
+            .expectNext(Either.left("boom"))
+            .verifyComplete();
+    }
+
+    @Test
+    void toMonoEither_empty_mapsNoSuchElement() {
+        StepVerifier.create(ReactorFun.<Class<?>, String>toMonoEither(Mono.empty(), Throwable::getClass))
+            .expectNext(Either.left(NoSuchElementException.class))
+            .verifyComplete();
+    }
+
+    @Test
+    void toMonoEither_withOnEmpty_separatesEmptyFromError() {
+        StepVerifier.create(ReactorFun.toMonoEither(Mono.<String>empty(), Throwable::getMessage, () -> "was-empty"))
+            .expectNext(Either.left("was-empty"))
+            .verifyComplete();
+        StepVerifier.create(ReactorFun.toMonoEither(Mono.<String>error(BOOM), Throwable::getMessage, () -> "was-empty"))
+            .expectNext(Either.left("boom"))
+            .verifyComplete();
+    }
+
+    @Test
+    void toEither_blocksAndReturnsEachSide() {
+        assertThat(ReactorFun.<String, String>toEither(Mono.just("x"), Throwable::getMessage))
+            .isEqualTo(Either.right("x"));
+        assertThat(ReactorFun.<String, String>toEither(Mono.error(BOOM), Throwable::getMessage))
+            .isEqualTo(Either.left("boom"));
+        assertThat(ReactorFun.<String, String>toEither(Mono.empty(), Throwable::getMessage, () -> "was-empty"))
+            .isEqualTo(Either.left("was-empty"));
+    }
+
+    @Test
+    void either_roundTripsThroughMono() {
+        Either<String, Integer> right = Either.right(1);
+        Either<String, Integer> left = Either.left("waitlisted");
+
+        assertThat(ReactorFun.<String, Integer>toEither(
+            ReactorFun.toMono(right, IllegalStateException::new), Throwable::getMessage)).isEqualTo(right);
+        assertThat(ReactorFun.<String, Integer>toEither(
+            ReactorFun.toMono(left, IllegalStateException::new), Throwable::getMessage)).isEqualTo(left);
+    }
+
+    @Test
+    void toMono_left_mapperThrows_flowsAsOnError() {
+        Mono<String> mono = ReactorFun.toMono(Either.<String, String>left("bad"), _ -> { throw BOOM; });
+        StepVerifier.create(mono).verifyErrorMatches(t -> t == BOOM);
+    }
+
+    @Test
+    void toMono_left_mapperReturnsNull_flowsAsOnError() {
+        Mono<String> mono = ReactorFun.toMono(Either.<String, String>left("bad"), _ -> null);
+        StepVerifier.create(mono).verifyError(NullPointerException.class);
     }
 
     // ── cancellation ───────────────────────────────────────────────────────────
@@ -289,6 +356,12 @@ class ReactorFunTest {
             arguments("toMono((Try) null)", (Executable) () -> ReactorFun.toMono((Try<String>) null), "aTry"),
             arguments("toMono((Result) null)", (Executable) () -> ReactorFun.toMono((Result<String, IllegalStateException>) null), "result"),
             arguments("toMono((Result) null, errorMapper)", (Executable) () -> ReactorFun.toMono((Result<String, String>) null, errorToThrowable), "result"),
+            arguments("toMonoEither(null, leftMapper)", (Executable) () -> ReactorFun.toMonoEither(null, errorMapper), "mono"),
+            arguments("toMonoEither(ok, null)", (Executable) () -> ReactorFun.toMonoEither(ok, null), "leftMapper"),
+            arguments("toMonoEither(ok, null, onEmpty)", (Executable) () -> ReactorFun.toMonoEither(ok, null, onEmpty), "leftMapper"),
+            arguments("toMonoEither(ok, leftMapper, null)", (Executable) () -> ReactorFun.toMonoEither(ok, errorMapper, null), "onEmpty"),
+            arguments("toMono((Either) null, leftMapper)", (Executable) () -> ReactorFun.toMono((Either<String, String>) null, errorToThrowable), "either"),
+            arguments("toMono(right, null)", (Executable) () -> ReactorFun.toMono(Either.<String, String>right("x"), null), "leftMapper"),
             arguments("toMono(ok-result, null)", (Executable) () -> ReactorFun.toMono(Result.<String, String>ok("x"), null), "errorMapper")
         );
     }
