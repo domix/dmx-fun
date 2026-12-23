@@ -26,6 +26,42 @@ class DmxFunWebMvcAutoConfigurationTest {
         runner.run(ctx -> {
             assertThat(ctx).hasBean("optionReturnValueHandlerPostProcessor");
             assertThat(ctx).hasBean("resultReturnValueHandlerPostProcessor");
+            assertThat(ctx).hasBean("eitherReturnValueHandlerPostProcessor");
+        });
+    }
+
+    @Test
+    void eitherPostProcessor_disabled_byProperty() {
+        runner.withPropertyValues("dmx.fun.mvc.either-handler.enabled=false")
+            .run(ctx -> {
+                assertThat(ctx).doesNotHaveBean("eitherReturnValueHandlerPostProcessor");
+                assertThat(ctx).hasBean("optionReturnValueHandlerPostProcessor");
+                assertThat(ctx).hasBean("resultReturnValueHandlerPostProcessor");
+            });
+    }
+
+    @Test
+    void eitherPostProcessor_invalidLeftStatus_failsStartupWithClearMessage() {
+        runner.withPropertyValues("dmx.fun.mvc.either-handler.left-status=999").run(ctx -> {
+            assertThat(ctx).hasFailed();
+            assertThat(ctx).getFailure().rootCause()
+                .hasMessageContaining("dmx.fun.mvc.either-handler.left-status");
+        });
+    }
+
+    @Test
+    void eitherPostProcessor_insertsHandlerOnce_beforeBodyProcessor() {
+        runner.run(ctx -> {
+            var bpp = ctx.getBean("eitherReturnValueHandlerPostProcessor", BeanPostProcessor.class);
+            var bodyProcessor = new StubBodyProcessor();
+            var adapter = new StubAdapter(new ArrayList<>(List.of(bodyProcessor)));
+
+            bpp.postProcessAfterInitialization(adapter, "adapter");
+            bpp.postProcessAfterInitialization(adapter, "adapter");
+
+            assertThat(adapter.handlers).hasSize(2);
+            assertThat(adapter.handlers.get(0)).isInstanceOf(EitherHandlerMethodReturnValueHandler.class);
+            assertThat(adapter.handlers.get(1)).isSameAs(bodyProcessor);
         });
     }
 
