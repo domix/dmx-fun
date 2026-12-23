@@ -1,0 +1,27 @@
+---
+fileName: 'EnrollmentController.java'
+---
+
+```java
+import dmx.fun.Either;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/enrollments")
+public class EnrollmentController {
+
+    private final EnrollmentService service;
+
+    // application.properties: dmx.fun.mvc.either-handler.left-status=202
+    // Right → 200 with Enrolled as body; Left → 202 with Waitlisted as body
+    @PostMapping
+    public Either<Waitlisted, Enrolled> enroll(@RequestBody EnrollmentForm form) {
+        return service.enroll(form);
+    }
+}
+```
+
+| Return type | Outcome | HTTP status | Body |
+|---|---|---|---|
+| `Either<L, R>` | `right(r)` | 200 | `r` serialized |
+| `Either<L, R>` | `left(l)` | `left-status`, 422 by default | `l` serialized |

@@ -5,7 +5,7 @@
  * {@link dmx.fun.spring.TxTry}, {@link dmx.fun.spring.TxValidated}), the transactional AOP
  * aspect, Jackson serialization support (Jackson 2 via {@code fun-jackson2} and Jackson 3 via
  * {@code fun-jackson3}), and Spring MVC return-value handlers for
- * {@code Option}, {@code Result}, {@code Validated}, and {@code Try}.
+ * {@code Option}, {@code Result}, {@code Validated}, {@code Try}, and {@code Either}.
  */
 module dmx.fun.spring.boot {
     requires dmx.fun;

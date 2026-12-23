@@ -9,6 +9,8 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.method.support.HandlerMethodReturnValueHandler;
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
@@ -28,6 +30,9 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestResponseBody
  *       {@link dmx.fun.Validated}, and {@link dmx.fun.Try}
  *       (success/valid → 200, error/invalid/failure → 500), controlled by
  *       {@code dmx.fun.mvc.result-handler.enabled}.</li>
+ *   <li>{@link EitherHandlerMethodReturnValueHandler} for {@link dmx.fun.Either}
+ *       (right → 200, left → {@code dmx.fun.mvc.either-handler.left-status}, 422 by default),
+ *       controlled by {@code dmx.fun.mvc.either-handler.enabled}.</li>
  * </ul>
  */
 @AutoConfiguration(afterName = {
@@ -57,6 +62,21 @@ public class DmxFunWebMvcAutoConfiguration {
         return insertionPostProcessor(
             OptionHandlerMethodReturnValueHandler.class,
             OptionHandlerMethodReturnValueHandler::new);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "dmx.fun.mvc.either-handler.enabled", havingValue = "true", matchIfMissing = true)
+    static BeanPostProcessor eitherReturnValueHandlerPostProcessor(Environment environment) {
+        // Not @Value: Spring creates post-processors before it can resolve placeholders by itself.
+        int leftStatus = environment.getProperty("dmx.fun.mvc.either-handler.left-status", Integer.class, 422);
+        var resolved = HttpStatus.resolve(leftStatus);
+        if (resolved == null) {
+            throw new IllegalStateException("Invalid dmx.fun.mvc.either-handler.left-status: " + leftStatus
+                + " — must be a valid HTTP status code");
+        }
+        return insertionPostProcessor(
+            EitherHandlerMethodReturnValueHandler.class,
+            bodyProcessor -> new EitherHandlerMethodReturnValueHandler(bodyProcessor, resolved));
     }
 
     private static BeanPostProcessor insertionPostProcessor(

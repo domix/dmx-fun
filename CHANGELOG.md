@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Spring MVC controllers can return `Either`** (#616). With `fun-spring-boot`, a `Right` responds
+  200 and a `Left` responds 422, each with the unwrapped value as the body.
+  `dmx.fun.mvc.either-handler.left-status` sets another status for `Left`. Before, an application
+  with the Jackson module responded 200 with `{"right": ...}` or `{"left": ...}`;
+  `dmx.fun.mvc.either-handler.enabled=false` keeps that.
 - **`Either`: `sequence`, `traverse`, `zip` and conversions in** (#623). `Either.sequence` and
   `Either.traverse` turn an `Iterable` or a `Stream` into an `Either<L, List<R>>`, stopping at the
   first `Left`. `zip` combines two right values into a `Tuple2`. `fromOptional`, `fromOption`,
