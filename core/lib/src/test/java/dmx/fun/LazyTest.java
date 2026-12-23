@@ -1,6 +1,8 @@
 package dmx.fun;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -166,6 +168,134 @@ class LazyTest {
     void flatMap_nullReturningFunction_throwsNullPointerException() {
         var lazy = Lazy.of(() -> "x").flatMap(s -> null);
         assertThatThrownBy(lazy::get).isInstanceOf(NullPointerException.class);
+    }
+
+    // ---------- zip / zipWith ----------
+
+    @Test
+    void zip_combinesBothValues() {
+        assertThat(Lazy.of(() -> 1).zip(Lazy.of(() -> "a")).get()).isEqualTo(new Tuple2<>(1, "a"));
+    }
+
+    @Test
+    void zipWith_appliesCombiner_inOrder() {
+        assertThat(Lazy.of(() -> 10).zipWith(Lazy.of(() -> 3), (a, b) -> a - b).get()).isEqualTo(7);
+    }
+
+    @Test
+    void zipWith_isLazy_andEvaluatesEverythingOnce_leftFirst() {
+        var calls = new ArrayList<String>();
+        var left = recording(calls, "left", 1);
+        var right = recording(calls, "right", 2);
+        var zipped = left.zipWith(right, (a, b) -> {
+            calls.add("combiner");
+            return a + b;
+        });
+
+        assertThat(calls).isEmpty();
+        assertThat(zipped.isEvaluated()).isFalse();
+
+        assertThat(zipped.get()).isEqualTo(3);
+        assertThat(zipped.get()).isEqualTo(3);
+        assertThat(left.get() + right.get()).isEqualTo(3);
+        assertThat(calls).containsExactly("left", "right", "combiner");
+    }
+
+    @Test
+    void zip_reusesAnAlreadyEvaluatedSide() {
+        var calls = new ArrayList<String>();
+        var left = recording(calls, "left", 1);
+        left.get();
+
+        assertThat(left.zip(recording(calls, "right", 2)).get()).isEqualTo(new Tuple2<>(1, 2));
+        assertThat(calls).containsExactly("left", "right");
+    }
+
+    @Test
+    void zip_leftThrows_rightIsNotEvaluated() {
+        var boom = new IllegalStateException("boom");
+        var right = Lazy.of(() -> 2);
+        var zipped = Lazy.<Integer>of(() -> { throw boom; }).zip(right);
+
+        assertThatThrownBy(zipped::get).isSameAs(boom);
+        assertThat(right.isEvaluated()).isFalse();
+    }
+
+    @Test
+    void zip_nullArguments_throwNullPointerException() {
+        var lazy = Lazy.of(() -> 1);
+        assertThatThrownBy(() -> lazy.zip(null))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("other");
+        assertThatThrownBy(() -> lazy.zipWith(null, (a, b) -> a))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("other");
+        assertThatThrownBy(() -> lazy.zipWith(lazy, null))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("combiner");
+        assertThatThrownBy(() -> lazy.zipWith(lazy, (_, _) -> null).get())
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("combiner returned null");
+    }
+
+    // ---------- sequence ----------
+
+    @Test
+    void sequence_isLazy_andEvaluatesEachElementOnce_inOrder() {
+        var calls = new ArrayList<String>();
+        var lazies = List.of(recording(calls, "a", 1), recording(calls, "b", 2), recording(calls, "c", 3));
+        var sequenced = Lazy.sequence(lazies);
+
+        assertThat(calls).isEmpty();
+        assertThat(sequenced.isEvaluated()).isFalse();
+
+        assertThat(sequenced.get()).containsExactly(1, 2, 3);
+        assertThat(sequenced.get()).containsExactly(1, 2, 3);
+        assertThat(lazies.getFirst().get()).isEqualTo(1);
+        assertThat(calls).containsExactly("a", "b", "c");
+    }
+
+    @Test
+    void sequence_empty_returnsEmptyList() {
+        assertThat(Lazy.sequence(List.<Lazy<Integer>>of()).get()).isEmpty();
+    }
+
+    @Test
+    void sequence_returnsUnmodifiableList() {
+        var values = Lazy.sequence(List.of(Lazy.of(() -> 1))).get();
+        assertThatThrownBy(() -> values.add(2)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void sequence_stopsAtTheFirstElementThatThrows() {
+        var boom = new IllegalStateException("boom");
+        var last = Lazy.of(() -> 3);
+        var sequenced = Lazy.sequence(List.of(Lazy.of(() -> 1), Lazy.of(() -> { throw boom; }), last));
+
+        assertThatThrownBy(sequenced::get).isSameAs(boom);
+        assertThat(last.isEvaluated()).isFalse();
+    }
+
+    @Test
+    void sequence_ignoresLaterChangesToTheSource() {
+        var source = new ArrayList<>(List.of(Lazy.of(() -> 1)));
+        var sequenced = Lazy.sequence(source);
+        source.add(Lazy.of(() -> 2));
+
+        assertThat(sequenced.get()).containsExactly(1);
+    }
+
+    @Test
+    void sequence_nullArguments_throwNullPointerException() {
+        assertThatThrownBy(() -> Lazy.sequence(null))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("lazies");
+        var withNull = new ArrayList<Lazy<Integer>>();
+        withNull.add(null);
+        assertThatThrownBy(() -> Lazy.sequence(withNull))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("null elements");
+    }
+
+    private static Lazy<Integer> recording(List<String> calls, String name, int value) {
+        return Lazy.of(() -> {
+            calls.add(name);
+            return value;
+        });
     }
 
     // ---------- toOption ----------

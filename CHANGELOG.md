@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Either` conversions in `ReactorFun`** (#618). `toMono(either, leftMapper)` turns a `Left` into
   an error signal, and `toMonoEither` turns an error signal or an empty `Mono` into a `Left`.
   `toEither` is the blocking variant.
+- **`Lazy`: `zip`, `zipWith` and `sequence`** (#624) combine independent lazy values into one.
+  Nothing is evaluated until the result is, and evaluation stops at the first supplier that throws.
 - **`NonEmptyList`: `flatMap`, `filter` and `sequenceOption`** (#622). `flatMap` concatenates the
   mapped lists and never gives an empty one. `filter` returns an `Option`, as in `NonEmptySet`.
   `sequenceOption` is the name `NonEmptySet` and `NonEmptyMap` already use; `sequence` stays as an
