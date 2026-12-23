@@ -82,8 +82,9 @@ that may be empty (for singletons).
 
 <Transformations/>
 
-All transformation methods (`map`, `append`, `prepend`, `concat`) return a **new
-`NonEmptyList`** — the original is unchanged.
+The methods `map`, `flatMap`, `append`, `prepend`, and `concat` return a **new
+`NonEmptyList`** — the original is unchanged. `filter` returns an `Option<NonEmptyList<T>>`,
+because it is possible that no element passes.
 
 ### Folding — `reduce` and `joinToString`
 
@@ -134,7 +135,8 @@ at stream call sites. It returns `Some(NonEmptyList)` for a non-empty stream and
 
 ## Interoperability — `Option`
 
-`sequence` and `collector` bridge between `NonEmptyList` and `Option`.
+`sequenceOption` and `collector` bridge between `NonEmptyList` and `Option`. `sequence` is an
+alias of `sequenceOption`.
 
 <InteropOption/>
 

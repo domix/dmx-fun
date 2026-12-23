@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Either` conversions in `ReactorFun`** (#618). `toMono(either, leftMapper)` turns a `Left` into
   an error signal, and `toMonoEither` turns an error signal or an empty `Mono` into a `Left`.
   `toEither` is the blocking variant.
+- **`NonEmptyList`: `flatMap`, `filter` and `sequenceOption`** (#622). `flatMap` concatenates the
+  mapped lists and never gives an empty one. `filter` returns an `Option`, as in `NonEmptySet`.
+  `sequenceOption` is the name `NonEmptySet` and `NonEmptyMap` already use; `sequence` stays as an
+  alias.
 - **`Either`: `sequence`, `traverse`, `zip` and conversions in** (#623). `Either.sequence` and
   `Either.traverse` turn an `Iterable` or a `Stream` into an `Either<L, List<R>>`, stopping at the
   first `Left`. `zip` combines two right values into a `Tuple2`. `fromOptional`, `fromOption`,

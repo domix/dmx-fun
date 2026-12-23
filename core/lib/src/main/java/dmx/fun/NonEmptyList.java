@@ -11,6 +11,7 @@ import java.util.SequencedCollection;
 import java.util.Set;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collector;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
@@ -268,6 +269,46 @@ public final class NonEmptyList<T> implements SequencedCollection<T> {
     }
 
     /**
+     * Applies {@code mapper} to every element and concatenates the resulting lists in order.
+     * The result is never empty, because every list that {@code mapper} returns has at least one
+     * element.
+     *
+     * <p>Example:
+     * <pre>{@code
+     * NonEmptyList.of(1, List.of(2)).flatMap(n -> NonEmptyList.of(n, List.of(n * 10)));
+     * // [1, 10, 2, 20]
+     * }</pre>
+     *
+     * @param mapper a non-null function to apply to each element; must not return {@code null}
+     * @param <R>    the result element type
+     * @return a new {@code NonEmptyList} with the elements of every mapped list
+     * @throws NullPointerException if {@code mapper} is {@code null} or returns {@code null}
+     */
+    public <R> NonEmptyList<R> flatMap(Function<? super T, NonEmptyList<R>> mapper) {
+        Objects.requireNonNull(mapper, "mapper must not be null");
+        var first = Objects.requireNonNull(mapper.apply(head), "mapper must not return null");
+        var newTail = new ArrayList<R>(first.tail);
+        for (T element : tail) {
+            newTail.addAll(Objects.requireNonNull(mapper.apply(element), "mapper must not return null"));
+        }
+        return new NonEmptyList<>(first.head, Collections.unmodifiableList(newTail));
+    }
+
+    /**
+     * Returns a new {@code NonEmptyList} with the elements that satisfy {@code predicate}, in
+     * order, wrapped in {@link Option#some(Object)}.
+     * Returns {@link Option#none()} if no elements pass the predicate.
+     *
+     * @param predicate a non-null predicate to test each element
+     * @return {@code Some(filteredList)} if at least one element passes, {@code None} otherwise
+     * @throws NullPointerException if {@code predicate} is {@code null}
+     */
+    public Option<NonEmptyList<T>> filter(Predicate<? super T> predicate) {
+        Objects.requireNonNull(predicate, "predicate must not be null");
+        return fromList(toStream().filter(predicate).toList());
+    }
+
+    /**
      * Combines all elements into a single value using {@code accumulator}, left to right,
      * starting from the head. Because a {@code NonEmptyList} always has at least one element,
      * this returns a {@code T} directly — there is no {@code Optional} and no emptiness check,
@@ -478,7 +519,7 @@ public final class NonEmptyList<T> implements SequencedCollection<T> {
      * @return {@code Some(NonEmptyList<T>)} if all options are present, {@code None} otherwise
      * @throws NullPointerException if {@code nel} is {@code null}
      */
-    public static <T> Option<NonEmptyList<T>> sequence(NonEmptyList<Option<T>> nel) {
+    public static <T> Option<NonEmptyList<T>> sequenceOption(NonEmptyList<Option<T>> nel) {
         Objects.requireNonNull(nel, "nel must not be null");
         var values = new ArrayList<T>(nel.size());
         for (Option<T> opt : nel) {
@@ -489,6 +530,18 @@ public final class NonEmptyList<T> implements SequencedCollection<T> {
         }
         // values.size() == nel.size() >= 1, so fromList always returns Some
         return NonEmptyList.fromList(values);
+    }
+
+    /**
+     * Alias for {@link #sequenceOption(NonEmptyList)}.
+     *
+     * @param <T> the element type
+     * @param nel a {@code NonEmptyList<Option<T>>}; must not be {@code null}
+     * @return {@code Some(NonEmptyList<T>)} if all options are present, {@code None} otherwise
+     * @throws NullPointerException if {@code nel} is {@code null}
+     */
+    public static <T> Option<NonEmptyList<T>> sequence(NonEmptyList<Option<T>> nel) {
+        return sequenceOption(nel);
     }
 
     /**
@@ -639,7 +692,7 @@ public final class NonEmptyList<T> implements SequencedCollection<T> {
 
     /** @throws UnsupportedOperationException always — {@code NonEmptyList} is immutable */
     @Override
-    public boolean removeIf(java.util.function.Predicate<? super T> filter) {
+    public boolean removeIf(Predicate<? super T> filter) {
         throw new UnsupportedOperationException("NonEmptyList is immutable");
     }
 
