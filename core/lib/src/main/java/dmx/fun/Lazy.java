@@ -65,9 +65,9 @@ public final class Lazy<T> {
      * This method is thread-safe.
      *
      * <p>A memoized failure is rethrown: a {@link RuntimeException} or an {@link Error} as
-     * is, and a checked exception wrapped in a {@code RuntimeException}. When that checked
-     * exception is, or was caused by, an {@link InterruptedException}, the calling thread's
-     * interrupt flag is set before the wrapper is thrown.
+     * is, and a checked exception wrapped in a {@code RuntimeException}. When the exception
+     * is, or was caused by, an {@link InterruptedException}, every call sets the calling
+     * thread's interrupt flag before throwing, unless the failure is an {@code Error}.
      *
      * @return the (possibly cached) value; never {@code null}
      * @throws NullPointerException if the supplier returns {@code null}
@@ -355,15 +355,15 @@ public final class Lazy<T> {
      *
      * <p>This is an unwrap bridge, not a fatality classifier: it rethrows every
      * {@code Error}, a wider set than {@link NonFatal} treats as fatal. The one piece of
-     * that policy it does share is interrupt hygiene — before wrapping a checked cause that
-     * is, or was caused by, an {@link InterruptedException}, the current thread's interrupt
-     * flag is restored so the wrap does not hide the interruption.
+     * that policy it does share is interrupt hygiene — when the cause is, or was caused by, an
+     * {@link InterruptedException}, the current thread's interrupt flag is restored so a wrap
+     * does not hide the interruption. That includes a cause that is already a
+     * {@code RuntimeException}: a {@code Lazy} built from another one memoizes its wrapper.
      */
     private static RuntimeException rethrowOrWrap(Throwable cause) {
-        if (cause instanceof RuntimeException re) return re;
         if (cause instanceof Error e) throw e;
         NonFatal.restoreInterruptIfPresent(cause);
-        return new RuntimeException(cause);
+        return cause instanceof RuntimeException re ? re : new RuntimeException(cause);
     }
 
     private Try<T> evaluate() {

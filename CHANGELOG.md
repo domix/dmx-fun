@@ -46,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`Lazy.get()` restores the interrupt flag on every call** (#624). A `Lazy` built from one that
+  failed with an `InterruptedException`, for example with `map`, `flatMap` or `fromFuture`, set the
+  flag only on the first call. It is now also set when the supplier throws a `RuntimeException`
+  caused by an `InterruptedException`.
 - **`fun-spring`, `fun-quarkus`: the transaction interceptors no longer hide an interruption**
   (#651). When a method annotated with `@TransactionalResult`, `@TransactionalTry` or, in Spring,
   `@TransactionalValidated` throws an `InterruptedException`, or a checked exception caused by

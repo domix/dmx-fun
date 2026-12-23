@@ -3,6 +3,7 @@ package dmx.fun;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -547,6 +548,46 @@ class LazyTest {
                 .isExactlyInstanceOf(RuntimeException.class)
                 .hasCause(wrapped);
             assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    void get_onDerivedLazy_restoresInterruptFlagOnEveryCall() {
+        var one = Lazy.of(() -> 1);
+        var derived = Map.<String, Lazy<?>>of(
+            "map", interrupted().map(x -> x),
+            "flatMap", interrupted().flatMap(x -> Lazy.of(() -> x)),
+            "zip", interrupted().zip(one),
+            "zip, right side", one.zip(interrupted()),
+            "zipWith", interrupted().zipWith(one, Integer::sum),
+            "sequence", Lazy.sequence(List.of(one, interrupted())),
+            "fromFuture", Lazy.fromFuture(CompletableFuture.failedFuture(new InterruptedException())));
+
+        derived.forEach((name, lazy) -> {
+            var first = failureAndInterruptFlag(lazy);
+            var second = failureAndInterruptFlag(lazy);
+
+            assertThat(first._2()).as("%s, first get()", name).isTrue();
+            assertThat(second._2()).as("%s, second get()", name).isTrue();
+            assertThat(second._1()).as(name).isSameAs(first._1())
+                .hasCauseInstanceOf(InterruptedException.class);
+        });
+    }
+
+    private static Lazy<Integer> interrupted() {
+        return Lazy.of(() -> LazyTest.<RuntimeException, Integer>sneakyThrow(new InterruptedException()));
+    }
+
+    /** Calls {@code get()} with the interrupt flag clear, and leaves it clear. */
+    private static Tuple2<Throwable, Boolean> failureAndInterruptFlag(Lazy<?> lazy) {
+        Thread.interrupted();
+        try {
+            lazy.get();
+            throw new AssertionError("get() should have thrown");
+        } catch (RuntimeException e) {
+            return new Tuple2<>(e, Thread.interrupted());
         } finally {
             Thread.interrupted();
         }
