@@ -2,21 +2,12 @@ package dmx.fun.architecture;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaField;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.Location;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import dmx.fun.Resource;
-import dmx.fun.Tuple2;
 import java.lang.module.ModuleDescriptor;
-import java.net.URI;
-import java.net.URL;
-import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,17 +16,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static com.tngtech.archunit.core.domain.JavaModifier.FINAL;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
+import static dmx.fun.architecture.ProductionClasses.PRODUCTION_CLASSES;
+import static dmx.fun.architecture.ProductionClasses.moduleOf;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Conventions of the dmx-fun modules that the compiler does not enforce. */
+/**
+ * Conventions shared by the dmx-fun modules that the compiler does not enforce. Those of one family
+ * of integration classes are in {@link IntegrationFamiliesTest}.
+ */
 class ArchitectureTest {
-
-    /** The dmx-fun modules on the class path, by the location of their classes. */
-    private static final Map<Location, ModuleDescriptor> MODULES = findModules();
-
-    // Imported by location: importing by package would miss a class in the wrong package.
-    private static final JavaClasses PRODUCTION_CLASSES =
-        new ClassFileImporter().importLocations(MODULES.keySet());
 
     /** Fields that keep a value computed on demand. Everything else is set once, on construction. */
     private static final Set<String> MEMOIZED_FIELDS = Set.of(
@@ -127,32 +116,6 @@ class ArchitectureTest {
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────
-
-    private static Map<Location, ModuleDescriptor> findModules() {
-        return ArchitectureTest.class.getClassLoader().resources("module-info.class")
-            .map(file -> new Tuple2<>(locationOf(file), readDescriptor(file)))
-            .filter(module -> (module._2().name() + ".").startsWith("dmx.fun."))
-            .collect(Collectors.toUnmodifiableMap(Tuple2::_1, Tuple2::_2));
-    }
-
-    private static Location locationOf(URL moduleInfo) {
-        return Location.of(URI.create(moduleInfo.toString().replaceFirst("module-info\\.class$", "")));
-    }
-
-    private static ModuleDescriptor readDescriptor(URL moduleInfo) {
-        return Resource.fromAutoCloseable(moduleInfo::openStream)
-            .use(ModuleDescriptor::read)
-            .getOrThrow(IllegalStateException::new);
-    }
-
-    private static ModuleDescriptor moduleOf(JavaClass type) {
-        var source = type.getSource().orElseThrow().getUri().toString();
-        return MODULES.entrySet().stream()
-            .filter(module -> source.startsWith(module.getKey().asURI().toString()))
-            .findFirst()
-            .orElseThrow()
-            .getValue();
-    }
 
     private static ArchCondition<JavaClass> resideInAPackageTheirModuleExports() {
         return new ArchCondition<>("reside in a package their module exports") {
