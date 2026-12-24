@@ -1,13 +1,13 @@
 ---
 title: "Project Reactor Integration — Developer Guide"
-description: "How to use the optional fun-reactor module: idiomatic conversions between Reactor's Mono and dmx-fun's Option, Result, and Try, with explicit empty/error semantics via ReactorFun."
+description: "How to use the optional fun-reactor module: idiomatic conversions between Reactor's Mono and dmx-fun's Option, Result, Try, and Either, with explicit empty/error semantics via ReactorFun."
 order: 23
 h1: "Project Reactor Integration"
 ---
 
 import {Content as Dependency} from '../code/guide/reactor/dependency.mdx';
 
-The `fun-reactor` module bridges dmx-fun's `Option`, `Result`, and `Try` with
+The `fun-reactor` module bridges dmx-fun's `Option`, `Result`, `Try`, and `Either` with
 [Project Reactor](https://projectreactor.io/)'s `Mono`, so absence, failure, and
 exceptions are modeled as **values** at reactive boundaries instead of being
 reconstructed with ad-hoc conversion code in every service.
@@ -32,16 +32,19 @@ Every conversion lives on `ReactorFun` and falls into three groups.
 | `Mono` → reactive | `toMonoResult(mono, errorMapper)` | maps error / empty (via `NoSuchElementException`) through `errorMapper` to a typed `Err` |
 | `Mono` → reactive | `toMonoResult(mono, errorMapper, onEmpty)` | as above, but empty produces `onEmpty.get()` instead of the default error |
 | `Mono` → reactive | `toMonoOption(mono)` | value → `Some`, empty → `None`, error **propagates** |
-| `Mono` → blocking | `toTry` / `toResult` / `toOption` | same as the `toMono*` variant, but blocks and returns the value directly |
+| `Mono` → reactive | `toMonoEither(mono, leftMapper)` | value → `Right`; error / empty (via `NoSuchElementException`) → `Left` through `leftMapper` |
+| `Mono` → reactive | `toMonoEither(mono, leftMapper, onEmpty)` | as above, but empty produces `Left(onEmpty.get())` |
+| `Mono` → blocking | `toTry` / `toResult` / `toOption` / `toEither` | same as the `toMono*` variant, but blocks and returns the value directly |
 | dmx-fun → `Mono` | `toMono(option)` | `Some` → `Mono.just`, `None` → `Mono.empty` |
 | dmx-fun → `Mono` | `toMono(aTry)` | `Success` → `Mono.just`, `Failure` → `Mono.error(cause)` |
 | dmx-fun → `Mono` | `toMono(result)` *(error is a `Throwable`)* | `Ok` → `Mono.just`, `Err` → `Mono.error(e)` |
 | dmx-fun → `Mono` | `toMono(result, errorMapper)` | `Ok` → `Mono.just`, `Err` → `Mono.error(errorMapper(e))` |
+| dmx-fun → `Mono` | `toMono(either, leftMapper)` | `Right` → `Mono.just`, `Left` → `Mono.error(leftMapper(l))` |
 | context | `ReactorContext.getOrNone(ctx, key)` | present → `Some`, absent → `None` (requires Reactor 3.4+) |
 
 ## Reactor → dmx-fun (stay reactive)
 
-The `toMonoTry` and `toMonoResult` variants absorb the empty and error signals into
+The `toMonoTry`, `toMonoResult`, and `toMonoEither` variants absorb the empty and error signals into
 the value channel, so the resulting `Mono` never errors for a *modeled* failure.
 (`toMonoOption` is the exception: it maps empty to `None`, but since `Option` has no
 error channel it lets a Reactor error propagate.) Prefer these inside reactive
@@ -66,6 +69,8 @@ A `Mono` that completes without a value is treated as a missing value:
 - `toMonoOption` → `Option.none()`
 - `toMonoTry` / `toMonoResult` → a failure carrying `NoSuchElementException`
   (mapped through your `errorMapper` when you supply one)
+- `toMonoEither` → `Left`, with the `NoSuchElementException` mapped through `leftMapper`, or
+  the value from `onEmpty` when you supply it
 
 `toMonoOption` is the one conversion that does **not** absorb errors — since
 `Option` has no error channel, an error signal propagates as a Reactor error.
@@ -116,6 +121,20 @@ error becomes a Reactor error signal. When the error channel is *already* a
 ```java
 Mono<User> m = ReactorFun.toMono(Result.<User, IllegalStateException>err(ex));
 ```
+
+### `Either`
+
+`toMono(either, leftMapper)` turns a `Left` into an error signal, which skips the rest of the
+pipeline. `toMonoEither` brings it back as a value:
+
+```java
+Mono<Enrolled> enrolled = ReactorFun.toMono(outcome, WaitlistedException::new);
+Mono<Either<Waitlisted, Enrolled>> back =
+    ReactorFun.toMonoEither(enrolled, Waitlisted::fromThrowable);
+```
+
+When both outcomes are ordinary values for the rest of the pipeline, keep the `Either` inside
+the `Mono` with `Mono.just(either)`.
 
 ## Reading the Reactor context
 

@@ -9,5 +9,9 @@ Option<Tuple2<String, Integer>> pair =
 
 // Zip with a custom combiner
 Option<Greeting> greeting =
-    Option.zip(nameOption, localeOption, Greeting::new);
+    nameOption.zipWith(localeOption, Greeting::new);
+
+// The static forms take two, three or four values
+Option<Greeting> same =
+    Option.map2(nameOption, localeOption, Greeting::new);
 ```

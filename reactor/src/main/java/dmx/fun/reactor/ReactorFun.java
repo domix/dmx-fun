@@ -1,5 +1,6 @@
 package dmx.fun.reactor;
 
+import dmx.fun.Either;
 import dmx.fun.Option;
 import dmx.fun.Result;
 import dmx.fun.Try;
@@ -12,7 +13,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * Idiomatic conversions between Project Reactor's {@link Mono} and dmx-fun's
- * {@link Option}, {@link Result}, and {@link Try}.
+ * {@link Option}, {@link Result}, {@link Try}, and {@link Either}.
  *
  * <p>The conversions come in two flavours:
  *
@@ -21,18 +22,26 @@ import reactor.core.publisher.Mono;
  *       error signals into the value channel so the result is a
  *       {@code Mono<Result<...>>} / {@code Mono<Try<...>>} that never errors for a
  *       modeled failure. Prefer these inside reactive pipelines.</li>
- *   <li><b>{@code toTry} / {@code toResult} / {@code toOption}</b> are blocking
- *       extractors: they subscribe and wait for the terminal signal, returning the
+ *   <li><b>{@code toTry} / {@code toResult} / {@code toOption} / {@code toEither}</b> are
+ *       blocking extractors: they subscribe and wait for the terminal signal, returning the
  *       dmx-fun value directly. They call {@link Mono#block()} and therefore must
  *       not be used on a non-blocking thread (event loop). They exist for bridging
  *       into non-reactive code and tests.</li>
  *   <li><b>{@code toMono}</b> goes the other way, turning an {@code Option},
- *       {@code Result}, or {@code Try} back into a {@code Mono}.</li>
+ *       {@code Result}, {@code Try}, or {@code Either} back into a {@code Mono}.</li>
  * </ul>
  *
  * <p>Empty-Mono policy: a {@code Mono} that completes without a value is treated as
  * a missing value — {@link Option#none()} for the Option conversions, and a failure
- * carrying {@link NoSuchElementException} for the Try and Result conversions.
+ * carrying {@link NoSuchElementException} for the Try and Result conversions. The Either
+ * conversions pass that exception to {@code leftMapper}, or use {@code onEmpty} when given.
+ *
+ * <p>Fatal throwables: the conversions absorb whatever error signal the {@code Mono}
+ * delivers without classifying it, so a throwable that {@link dmx.fun.NonFatal} treats as
+ * fatal — an {@link InterruptedException} in particular — arrives as an ordinary
+ * {@code Failure} / {@code Err}. There is no rethrow point inside a reactive pipeline; at
+ * a synchronous border, apply {@link Try#rethrowFatal()} to the extracted {@link Try}, or
+ * call {@link dmx.fun.NonFatal#rethrowIfFatal(Throwable)} from the {@code errorMapper}.
  */
 @NullMarked
 public final class ReactorFun {
@@ -142,6 +151,51 @@ public final class ReactorFun {
             .switchIfEmpty(Mono.fromSupplier(Option::none));
     }
 
+    /**
+     * Converts a {@code Mono<R>} into a {@code Mono<Either<L, R>>}: a value becomes
+     * {@link Either.Right}, and an error signal (or an empty completion, via
+     * {@link NoSuchElementException}) becomes {@link Either.Left} through {@code leftMapper}.
+     *
+     * @param mono       the source publisher
+     * @param leftMapper maps a {@link Throwable} (the cause, or a
+     *                   {@link NoSuchElementException} on empty) to the left value
+     * @param <L>        the left type
+     * @param <R>        the right type
+     * @return a {@code Mono} that always emits an {@link Either}
+     */
+    public static <L, R> Mono<Either<L, R>> toMonoEither(
+        Mono<R> mono,
+        Function<? super Throwable, ? extends L> leftMapper
+    ) {
+        Objects.requireNonNull(leftMapper, "leftMapper");
+        return toMonoEither(mono, leftMapper, () -> leftMapper.apply(emptyMono()));
+    }
+
+    /**
+     * Converts a {@code Mono<R>} into a {@code Mono<Either<L, R>>} with control over both
+     * channels: errors are mapped through {@code leftMapper}, and an empty completion produces
+     * the left value from {@code onEmpty}.
+     *
+     * @param mono       the source publisher
+     * @param leftMapper maps a {@link Throwable} error signal to the left value
+     * @param onEmpty    supplies the left value used when the source completes empty
+     * @param <L>        the left type
+     * @param <R>        the right type
+     * @return a {@code Mono} that always emits an {@link Either}
+     */
+    public static <L, R> Mono<Either<L, R>> toMonoEither(
+        Mono<R> mono,
+        Function<? super Throwable, ? extends L> leftMapper,
+        Supplier<? extends L> onEmpty
+    ) {
+        Objects.requireNonNull(mono, "mono");
+        Objects.requireNonNull(leftMapper, "leftMapper");
+        Objects.requireNonNull(onEmpty, "onEmpty");
+        return mono.<Either<L, R>>map(Either::right)
+            .onErrorResume(throwable -> Mono.just(Either.left(leftMapper.apply(throwable))))
+            .switchIfEmpty(Mono.fromSupplier(() -> Either.left(onEmpty.get())));
+    }
+
     // ── Reactor -> dmx-fun, blocking extractors ────────────────────────────────
 
     /**
@@ -218,6 +272,42 @@ public final class ReactorFun {
         return Objects.requireNonNull(toMonoOption(mono).block());
     }
 
+    /**
+     * Blocking variant of {@link #toMonoEither(Mono, Function)}: subscribes and waits,
+     * returning the {@link Either} directly. Blocks the calling thread.
+     *
+     * @param mono       the source publisher
+     * @param leftMapper maps a {@link Throwable} to the left value
+     * @param <L>        the left type
+     * @param <R>        the right type
+     * @return the resulting {@link Either}
+     */
+    public static <L, R> Either<L, R> toEither(
+        Mono<R> mono,
+        Function<? super Throwable, ? extends L> leftMapper
+    ) {
+        return Objects.requireNonNull(ReactorFun.<L, R>toMonoEither(mono, leftMapper).block());
+    }
+
+    /**
+     * Blocking variant of {@link #toMonoEither(Mono, Function, Supplier)}: subscribes and
+     * waits, returning the {@link Either} directly. Blocks the calling thread.
+     *
+     * @param mono       the source publisher
+     * @param leftMapper maps a {@link Throwable} error signal to the left value
+     * @param onEmpty    supplies the left value used when the source completes empty
+     * @param <L>        the left type
+     * @param <R>        the right type
+     * @return the resulting {@link Either}
+     */
+    public static <L, R> Either<L, R> toEither(
+        Mono<R> mono,
+        Function<? super Throwable, ? extends L> leftMapper,
+        Supplier<? extends L> onEmpty
+    ) {
+        return Objects.requireNonNull(ReactorFun.<L, R>toMonoEither(mono, leftMapper, onEmpty).block());
+    }
+
     // ── dmx-fun -> Reactor ─────────────────────────────────────────────────────
 
     /**
@@ -292,6 +382,31 @@ public final class ReactorFun {
             // a null mapping is rejected lazily for the same reason.
             case Result.Err<V, E> err -> Mono.error(
                 () -> Objects.requireNonNull(errorMapper.apply(err.error()), "errorMapper returned null"));
+        };
+    }
+
+    /**
+     * Turns an {@link Either} into a {@code Mono}: {@code Right} becomes
+     * {@link Mono#just(Object)} and {@code Left} becomes {@link Mono#error(Throwable)} with
+     * the left value mapped to a {@link Throwable} by {@code leftMapper}.
+     *
+     * @param either     the either to convert
+     * @param leftMapper maps the left value to a {@link Throwable} error signal; it runs on
+     *                   subscription, so an exception it throws arrives as an error signal
+     * @param <L>        the left type
+     * @param <R>        the right type
+     * @return a {@code Mono} that emits the right value or errors with the mapped throwable
+     */
+    public static <L, R> Mono<R> toMono(
+        Either<L, R> either,
+        Function<? super L, ? extends Throwable> leftMapper
+    ) {
+        Objects.requireNonNull(either, "either");
+        Objects.requireNonNull(leftMapper, "leftMapper");
+        return switch (either) {
+            case Either.Right<L, R> right -> Mono.just(right.value());
+            case Either.Left<L, R> left -> Mono.error(
+                () -> Objects.requireNonNull(leftMapper.apply(left.value()), "leftMapper returned null"));
         };
     }
 

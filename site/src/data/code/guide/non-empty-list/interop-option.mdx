@@ -11,18 +11,18 @@ Option<NonEmptyList<String>> fromPresent = NonEmptyList.fromOptional(Optional.of
 Option<NonEmptyList<String>> fromEmpty = NonEmptyList.fromOptional(Optional.empty());
 // None
 
-// sequence: NonEmptyList<Option<T>> → Option<NonEmptyList<T>>
+// sequenceOption: NonEmptyList<Option<T>> → Option<NonEmptyList<T>>
 // Returns Some if every element is Some; None as soon as any element is None.
 NonEmptyList<Option<Integer>> opts =
     NonEmptyList.of(Option.some(1), List.of(Option.some(2), Option.some(3)));
 
-Option<NonEmptyList<Integer>> result = NonEmptyList.sequence(opts);
+Option<NonEmptyList<Integer>> result = NonEmptyList.sequenceOption(opts);
 // Some([1, 2, 3])
 
 NonEmptyList<Option<Integer>> withNone =
     NonEmptyList.of(Option.some(1), List.of(Option.none(), Option.some(3)));
 
-Option<NonEmptyList<Integer>> missing = NonEmptyList.sequence(withNone);
+Option<NonEmptyList<Integer>> missing = NonEmptyList.sequenceOption(withNone);
 // None
 
 // collector: Stream<T> → Option<NonEmptyList<T>>

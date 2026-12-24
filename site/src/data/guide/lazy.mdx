@@ -54,10 +54,14 @@ evaluation.
 
 ## Transforming without forcing evaluation
 
-`map` and `flatMap` both return a new, unevaluated `Lazy`. **No supplier is called**
-until the terminal `get()` is invoked on the result.
+`map`, `flatMap`, `zip`, `zipWith`, and `Lazy.sequence` all return a new, unevaluated
+`Lazy`. **No supplier is called** until the terminal `get()` is invoked on the result.
 
 <Transforming/>
+
+Use `zip` or `zipWith` for two independent values, and `Lazy.sequence` for any number of
+them. They evaluate in order and stop at the first supplier that throws, so the rest stay
+unevaluated.
 
 ## Interoperability
 

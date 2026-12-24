@@ -77,14 +77,32 @@ Prefer exhaustive switch patterns — the compiler enforces that both tracks are
 accumulate errors. Use it only when the second validation logically depends on
 the first. For independent validations, always use `combine`.
 
-**Null safety:** `map`, `mapError`, `flatMap`, `peek`, and `peekError` all
-null-check their function argument eagerly — `NullPointerException` is thrown
+**Null safety:** `map`, `mapError`, `flatMap`, `peek`, `peekError`, `recover`, and
+`recoverWith` all null-check their function argument eagerly — `NullPointerException` is thrown
 immediately regardless of whether the instance is `Valid` or `Invalid`.
 
-**Broader function reuse:** all five methods accept bounded wildcard types
+**Broader function reuse:** all of these methods accept bounded wildcard types
 (`Function<? super A, ? extends B>`, `Consumer<? super A>`, etc.), so a
 `Consumer<Object>` or `Function<Animal, String>` can be passed where a more
 specific type was previously required.
+
+## Recovery and fallbacks
+
+These operations act on an `Invalid` and return a `Valid` unchanged.
+
+| Method                | When `Invalid`                                              |
+|-----------------------|-------------------------------------------------------------|
+| `recover(fn)`         | `Valid` with the value `fn` computes from the error          |
+| `recoverWith(fn)`     | The `Validated` that `fn` returns, which may be invalid again |
+| `orElse(alternative)` | `alternative`; the supplier overload computes it on demand   |
+
+```java
+Validated<String, Integer> port = parsePort(input).recover(error -> 8080);
+Validated<String, Config> config = fromFile(path).orElse(() -> fromEnvironment());
+```
+
+They replace the original error instead of accumulating it. To keep the errors of several
+validations, use `combine`.
 
 ## Combining independent validations
 

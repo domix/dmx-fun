@@ -16,7 +16,8 @@ import org.jspecify.annotations.NullMarked;
  * </ul>
  */
 @NullMarked
-public final class OptionJsonbAdapter implements JsonbAdapter<Option<?>, Map<String, Object>> {
+@SuppressWarnings("rawtypes")
+public final class OptionJsonbAdapter implements JsonbAdapter<Option, Map<String, Object>> {
 
     /**
      * Creates a new instance.
@@ -25,8 +26,8 @@ public final class OptionJsonbAdapter implements JsonbAdapter<Option<?>, Map<Str
     }
 
     @Override
-    public Map<String, Object> adaptToJson(Option<?> obj) throws Exception {
-        return obj.map(o -> {
+    public Map<String, Object> adaptToJson(Option obj) throws Exception {
+        return ((Option<?>) obj).map(o -> {
                 var map = new LinkedHashMap<String, Object>();
                 map.put("value", o);
                 return (Map<String, Object>) map;
@@ -35,7 +36,7 @@ public final class OptionJsonbAdapter implements JsonbAdapter<Option<?>, Map<Str
     }
 
     @Override
-    public Option<?> adaptFromJson(Map<String, Object> obj) throws Exception {
+    public Option adaptFromJson(Map<String, Object> obj) throws Exception {
         for (var key : obj.keySet()) {
             if (!"value".equals(key)) {
                 throw new IllegalArgumentException("Unknown key in Option JSON: '" + key + "'; only 'value' is allowed");

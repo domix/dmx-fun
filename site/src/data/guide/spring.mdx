@@ -21,6 +21,7 @@ import {Content as SpringBootDependency}           from '../code/guide/spring/sp
 import {Content as SpringBootOverride}             from '../code/guide/spring/spring-boot-override.mdx';
 import {Content as MvcOptionController}            from '../code/guide/spring/mvc-option-controller.mdx';
 import {Content as MvcResultController}            from '../code/guide/spring/mvc-result-controller.mdx';
+import {Content as MvcEitherController}            from '../code/guide/spring/mvc-either-controller.mdx';
 import {Content as MvcHandlerDisable}              from '../code/guide/spring/mvc-handler-disable.mdx';
 
 The `fun-spring` module adds first-class Spring transaction support for `Result<V,E>`,
@@ -51,7 +52,7 @@ Two artifacts are available depending on whether you use Spring Boot:
 Framework version is not forced — typically they arrive via `spring-webmvc` or
 `spring-boot-starter-data-jpa`.
 
-Spring Framework releases **6.0.x, 6.1.x, 6.2.x, and 7.0.x** are supported
+Spring Framework releases **6.2.x, 7.0.x, and 7.1.x** are supported
 (see [version compatibility](#version-compatibility) below).
 
 ### With Spring Boot (`fun-spring-boot`)
@@ -74,6 +75,7 @@ explicit `@Bean` declarations required:
 | `DmxTracing` | `micrometer-tracing` **and** `fun-tracing` on classpath **and** a `Tracer` bean is present |
 | `optionReturnValueHandlerPostProcessor` | `spring-webmvc` on classpath (enabled by default, see [MVC handlers](#spring-mvc-return-value-handlers)) |
 | `resultReturnValueHandlerPostProcessor` | `spring-webmvc` on classpath (enabled by default, see [MVC handlers](#spring-mvc-return-value-handlers)) |
+| `eitherReturnValueHandlerPostProcessor` | `spring-webmvc` on classpath (enabled by default, see [MVC handlers](#spring-mvc-return-value-handlers)) |
 | `dmxFunProblemDetailMapper` (a `ThrowableHttpMapper`) | `fun-spring-webflux` + WebFlux on classpath — a default RFC 7807 problem renderer for reactive handlers to inject |
 
 `PlatformTransactionManager` is auto-configured by Spring Boot for every registered `DataSource`; if you add a `DataSource` (e.g. via `spring-boot-starter-data-jpa` or `spring-boot-starter-jdbc`), no explicit transaction manager declaration is needed.
@@ -122,11 +124,13 @@ dmx.fun.aspect.enabled=false             # disable DmxTransactionalAspect
 dmx.fun.tracing.enabled=false            # disable DmxTracing (requires fun-tracing on classpath)
 dmx.fun.mvc.option-handler.enabled=false # disable Option MVC handler
 dmx.fun.mvc.result-handler.enabled=false # disable Result/Try/Validated MVC handler
+dmx.fun.mvc.either-handler.enabled=false # disable Either MVC handler
+dmx.fun.mvc.either-handler.left-status=409 # status for a Left (default 422)
 dmx.fun.webflux.problem.enabled=false    # disable the default WebFlux ProblemDetail ThrowableHttpMapper
 dmx.fun.webflux.problem.status=422       # status for the default WebFlux ProblemDetail mapper (default 500)
 ```
 
-All properties default to `true`, so existing applications are not affected.
+All `enabled` properties default to `true`, so existing applications are not affected.
 IDE autocompletion is available because the JAR ships
 `META-INF/additional-spring-configuration-metadata.json`.
 
@@ -294,10 +298,10 @@ Choose **declarative** (`@TransactionalResult` / `@TransactionalTry` / `@Transac
 
 ## Spring MVC return value handlers
 
-`fun-spring-boot` registers two Spring MVC
+`fun-spring-boot` registers three Spring MVC
 [`HandlerMethodReturnValueHandler`](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/web/method/support/HandlerMethodReturnValueHandler.html)s
 that let controller methods return dmx-fun types directly, without manually unwrapping them
-or calling `fold`/`getOrElse` before responding. Both handlers are inserted ahead of
+or calling `fold`/`getOrElse` before responding. The handlers are inserted ahead of
 Spring's standard body processor so they take precedence over default serialization.
 
 ### `Option` — 200 or 404
@@ -318,9 +322,28 @@ negotiation, and message converters all behave as normal.
 
 <MvcResultController/>
 
+### `Either` — 200 or 422
+
+`EitherHandlerMethodReturnValueHandler` maps `Either<L,R>` return values:
+- `Either.right(r)` → HTTP 200, body is `r` serialized
+- `Either.left(l)` → HTTP 422, body is `l` serialized
+
+`Either` is neutral, so a `Left` is not necessarily an error. Set the status that fits your API,
+which can also be a success such as 202:
+
+<MvcEitherController/>
+
+The status applies to every controller. When one endpoint needs another, return a
+`ResponseEntity`, or put a `ProblemDetail` on the left: Spring uses the status it carries.
+A `@ResponseStatus` on the method applies to `Right` only.
+
+Only the outer type is unwrapped. In `Result<Either<L,R>,E>` the `Result` handler unwraps the
+`Result`, and the Jackson module writes the `Either` as `{"right": ...}` or `{"left": ...}` with
+HTTP 200.
+
 ### Disabling the handlers
 
-Both handlers are enabled by default and can be toggled independently:
+All handlers are enabled by default and can be toggled independently:
 
 <MvcHandlerDisable/>
 
@@ -338,11 +361,15 @@ This means `Result.ok(item)` produces `{"id":1,"name":"Widget"}`, not `{"ok":{"i
 
 If you want the wrapped JSON shape (`{"ok":{...}}` / `{"err":"..."}`), disable the Result
 handler (`dmx.fun.mvc.result-handler.enabled=false`) and let the Jackson module serialize the
-`Result` directly.
+`Result` directly. The same goes for `Either` (`{"right":...}` / `{"left":...}`) with
+`dmx.fun.mvc.either-handler.enabled=false`.
 
 ---
 
 ## Version compatibility
+
+dmx-fun requires Java 25, so it supports the Spring Framework and Spring Boot lines that
+support Java 25 themselves.
 
 ### Spring Framework (`fun-spring`)
 
@@ -351,32 +378,31 @@ the `spring/` module:
 
 | Spring version | Status  |
 |----------------|---------|
-| 6.0.x          | tested  |
-| 6.1.x          | tested  |
 | 6.2.x          | tested  |
 | 7.0.x          | tested  |
+| 7.1.x          | tested  |
 
 To test locally against a specific version:
 
 ```bash
-./gradlew :spring:test -PspringVersion=7.0.10
+./gradlew :frameworks:spring:test -PspringVersion=6.2.19
 ```
 
 ### Spring Boot (`fun-spring-boot`)
 
-Spring Boot **3.3.x and later** are supported. Tested in CI against the
+Spring Boot **3.5.x and later** are supported. Tested in CI against the
 following versions on every pull request that touches the `spring-boot/`,
 `spring/`, or `gradle/libs.versions.toml` files:
 
 | Spring Boot version | Status  |
 |---------------------|---------|
-| 3.3.x               | tested  |
-| 3.4.x               | tested  |
 | 3.5.x               | tested  |
+| 4.0.x               | tested  |
 | 4.1.x               | tested  |
+| 4.2.x               | tested  |
 
 To test locally against a specific version:
 
 ```bash
-./gradlew :spring-boot:test -PspringBootVersion=3.4.13
+./gradlew :frameworks:spring-boot:test -PspringBootVersion=3.5.16
 ```

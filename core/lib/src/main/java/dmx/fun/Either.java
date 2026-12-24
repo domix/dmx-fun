@@ -1,12 +1,16 @@
 package dmx.fun;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Gatherer;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -92,6 +96,192 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
      */
     static <L, R> Either<L, R> right(R value) {
         return new Right<>(value);
+    }
+
+    /**
+     * Converts an {@link Optional} to an {@code Either}: a present value becomes a {@link Right},
+     * an empty one becomes a {@link Left} with the value from {@code leftIfEmpty}.
+     *
+     * @param <L>         the left type
+     * @param <R>         the right type
+     * @param optional    the optional to convert; must not be {@code null}
+     * @param leftIfEmpty provides the left value; called only when {@code optional} is empty; must
+     *                    not be {@code null} and must not return {@code null}
+     * @return the equivalent {@code Either}
+     * @throws NullPointerException if {@code optional} or {@code leftIfEmpty} is {@code null}, or
+     *                              if {@code leftIfEmpty} is called and returns {@code null}
+     */
+    static <L, R> Either<L, R> fromOptional(Optional<? extends R> optional, Supplier<? extends L> leftIfEmpty) {
+        Objects.requireNonNull(optional, "optional");
+        Objects.requireNonNull(leftIfEmpty, "leftIfEmpty");
+        return optional.isPresent()
+            ? Either.right(optional.get())
+            : Either.left(Objects.requireNonNull(leftIfEmpty.get(), "leftIfEmpty returned null"));
+    }
+
+    /**
+     * Converts an {@link Option} to an {@code Either}: {@link Option.Some} becomes a {@link Right},
+     * {@link Option.None} becomes a {@link Left} with the value from {@code leftIfNone}.
+     *
+     * <p>{@link Option#toEither(Object)} does the same with a left value that is already computed.
+     *
+     * @param <L>        the left type
+     * @param <R>        the right type
+     * @param option     the option to convert; must not be {@code null}
+     * @param leftIfNone provides the left value; called only when {@code option} is empty; must not
+     *                   be {@code null} and must not return {@code null}
+     * @return the equivalent {@code Either}
+     * @throws NullPointerException if {@code option} or {@code leftIfNone} is {@code null}, or if
+     *                              {@code leftIfNone} is called and returns {@code null}
+     */
+    static <L, R> Either<L, R> fromOption(Option<? extends R> option, Supplier<? extends L> leftIfNone) {
+        Objects.requireNonNull(option, "option");
+        Objects.requireNonNull(leftIfNone, "leftIfNone");
+        return switch (option) {
+            case Option.Some<? extends R> some -> Either.right(some.value());
+            case Option.None<? extends R> _    -> Either.left(
+                Objects.requireNonNull(leftIfNone.get(), "leftIfNone returned null"));
+        };
+    }
+
+    /**
+     * Converts a {@link Result} to an {@code Either}: {@link Result.Ok} becomes a {@link Right},
+     * {@link Result.Err} becomes a {@link Left}. This is the inverse of {@link #toResult()}.
+     *
+     * @param <L>    the left type, which is the error type of the result
+     * @param <R>    the right type, which is the value type of the result
+     * @param result the result to convert; must not be {@code null}
+     * @return the equivalent {@code Either}
+     * @throws NullPointerException if {@code result} is {@code null}
+     */
+    static <L, R> Either<L, R> fromResult(Result<? extends R, ? extends L> result) {
+        Objects.requireNonNull(result, "result");
+        return switch (result) {
+            case Result.Ok<? extends R, ? extends L> ok   -> Either.right(ok.value());
+            case Result.Err<? extends R, ? extends L> err -> Either.left(err.error());
+        };
+    }
+
+    /**
+     * Converts a {@link Try} to an {@code Either}: {@link Try.Success} becomes a {@link Right},
+     * {@link Try.Failure} becomes a {@link Left} with its exception mapped by {@code leftMapper}.
+     *
+     * <p>{@link Try#toEither()} does the same and keeps the exception as the left value.
+     *
+     * @param <L>        the left type
+     * @param <R>        the right type
+     * @param t          the try to convert; must not be {@code null}
+     * @param leftMapper maps the exception to the left value; must not be {@code null} and must not
+     *                   return {@code null}
+     * @return the equivalent {@code Either}
+     * @throws NullPointerException if {@code t} or {@code leftMapper} is {@code null}, or if
+     *                              {@code leftMapper} returns {@code null}
+     */
+    static <L, R> Either<L, R> fromTry(Try<? extends R> t, Function<? super Throwable, ? extends L> leftMapper) {
+        Objects.requireNonNull(t, "t");
+        Objects.requireNonNull(leftMapper, "leftMapper");
+        return switch (t) {
+            case Try.Success<? extends R> success -> Either.right(success.value());
+            case Try.Failure<? extends R> failure -> Either.left(
+                Objects.requireNonNull(leftMapper.apply(failure.cause()), "leftMapper returned null"));
+        };
+    }
+
+    // -------------------------------------------------------------------------
+    // Sequence and traverse
+    // -------------------------------------------------------------------------
+
+    /**
+     * Transforms an iterable of {@code Either<L, R>} into a single {@code Either<L, List<R>>}.
+     * Stops at the first {@link Left} and returns it. If every element is a {@link Right}, returns
+     * a {@code Right} with an unmodifiable list of the values in encounter order.
+     *
+     * @param <L>     the left type
+     * @param <R>     the right type
+     * @param eithers the iterable of eithers; must not be {@code null} and must not contain
+     *                {@code null} elements
+     * @return {@code Right(List<R>)} if all elements are {@code Right}, or the first {@code Left}
+     * @throws NullPointerException if {@code eithers} is {@code null} or a {@code null} element is
+     *                              reached
+     */
+    static <L, R> Either<L, List<R>> sequence(Iterable<Either<L, R>> eithers) {
+        Objects.requireNonNull(eithers, "eithers");
+        return sequence(StreamSupport.stream(eithers.spliterator(), false));
+    }
+
+    /**
+     * Transforms a stream of {@code Either<L, R>} into a single {@code Either<L, List<R>>}.
+     * Stops at the first {@link Left} and returns it, without consuming the rest of the stream. If
+     * every element is a {@link Right}, returns a {@code Right} with an unmodifiable list of the
+     * values in encounter order. The stream is closed in all cases.
+     *
+     * @param <L>     the left type
+     * @param <R>     the right type
+     * @param eithers the stream of eithers; must not be {@code null} and must not contain
+     *                {@code null} elements
+     * @return {@code Right(List<R>)} if all elements are {@code Right}, or the first {@code Left}
+     * @throws NullPointerException if {@code eithers} is {@code null} or a {@code null} element is
+     *                              reached
+     */
+    static <L, R> Either<L, List<R>> sequence(Stream<Either<L, R>> eithers) {
+        Objects.requireNonNull(eithers, "eithers");
+        return traverse(eithers, either -> Objects.requireNonNull(either, "eithers contains null element"));
+    }
+
+    /**
+     * Maps each element of an iterable through {@code mapper} and collects the right values into a
+     * single {@code Either<L, List<B>>}. Stops at the first {@link Left} the mapper returns.
+     *
+     * @param <A>    the input element type
+     * @param <L>    the left type
+     * @param <B>    the mapped right type
+     * @param values the iterable of input values; must not be {@code null}
+     * @param mapper maps each value to an {@code Either}; must not be {@code null} and must not
+     *               return {@code null}
+     * @return {@code Right(List<B>)} if every mapping is {@code Right}, or the first {@code Left}
+     * @throws NullPointerException if {@code values} or {@code mapper} is {@code null}, or if
+     *                              {@code mapper} returns {@code null}
+     */
+    static <A, L, B> Either<L, List<B>> traverse(Iterable<A> values, Function<? super A, Either<L, B>> mapper) {
+        Objects.requireNonNull(values, "values");
+        Objects.requireNonNull(mapper, "mapper");
+        return traverse(StreamSupport.stream(values.spliterator(), false), mapper);
+    }
+
+    /**
+     * Maps each element of a stream through {@code mapper} and collects the right values into a
+     * single {@code Either<L, List<B>>}. Stops at the first {@link Left} the mapper returns,
+     * without consuming the rest of the stream. The stream is closed in all cases.
+     *
+     * @param <A>    the input element type
+     * @param <L>    the left type
+     * @param <B>    the mapped right type
+     * @param values the stream of input values; must not be {@code null}
+     * @param mapper maps each value to an {@code Either}; must not be {@code null} and must not
+     *               return {@code null}
+     * @return {@code Right(List<B>)} if every mapping is {@code Right}, or the first {@code Left}
+     * @throws NullPointerException if {@code values} or {@code mapper} is {@code null}, or if
+     *                              {@code mapper} returns {@code null}
+     */
+    static <A, L, B> Either<L, List<B>> traverse(Stream<A> values, Function<? super A, Either<L, B>> mapper) {
+        Objects.requireNonNull(values, "values");
+        Objects.requireNonNull(mapper, "mapper");
+        try (var gathered = values.gather(Gatherer.<A, ArrayList<B>, Either<L, List<B>>>ofSequential(
+                ArrayList::new,
+                (state, element, downstream) -> {
+                    var mapped = Objects.requireNonNull(mapper.apply(element), "traverse mapper must not return null");
+                    return switch (mapped) {
+                        case Left<L, B> left -> {
+                            downstream.push(Either.left(left.value()));
+                            yield false;
+                        }
+                        case Right<L, B> right -> state.add(right.value());
+                    };
+                },
+                (state, downstream) -> downstream.push(Either.right(List.copyOf(state)))
+        ))) {
+            return gathered.findFirst().orElseThrow();
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -314,6 +504,21 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
                 yield Objects.requireNonNull(result, "mapper returned null");
             }
         };
+    }
+
+    /**
+     * Combines the right values of this {@code Either} and {@code other} into a {@link Tuple2}.
+     * If either one is a {@link Left}, returns the first one, this {@code Either} before
+     * {@code other}.
+     *
+     * @param <B>   the right type of {@code other}
+     * @param other the {@code Either} to combine with; must not be {@code null}
+     * @return {@code Right(Tuple2(r, b))} if both are {@code Right}, otherwise the first {@code Left}
+     * @throws NullPointerException if {@code other} is {@code null}
+     */
+    default <B> Either<L, Tuple2<R, B>> zip(Either<? extends L, ? extends B> other) {
+        Objects.requireNonNull(other, "other");
+        return flatMap(r -> other.map(b -> new Tuple2<>(r, b)));
     }
 
     /**

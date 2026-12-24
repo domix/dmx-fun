@@ -11,6 +11,7 @@ plugins {
 //   • test and coverage report aggregation  (dependencies block below)
 //   • ./gradlew check                       (testAggregateTestReport + testCodeCoverageReport)
 //   • ./gradlew aggregateJavadoc            (--module-source-path + --module args)
+//   • the architecture rules                (:core:architecture)
 def moduleMap = [
     ':core:lib'                         : 'dmx.fun',
     ':core:assertj'                     : 'dmx.fun.assertj',
@@ -29,6 +30,7 @@ def moduleMap = [
     ':frameworks:spring-boot'           : 'dmx.fun.spring.boot',
     ':frameworks:quarkus:runtime'       : 'dmx.fun.quarkus'
 ]
+ext.publishedModules = moduleMap.keySet()
 
 // ── Report aggregation ────────────────────────────────────────────────────────
 // Pulls test results and coverage data from every registered submodule so that

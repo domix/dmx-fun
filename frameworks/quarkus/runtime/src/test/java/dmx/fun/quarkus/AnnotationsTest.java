@@ -85,6 +85,30 @@ class AnnotationsTest {
         assertThat(TransactionalTry.class.isAnnotationPresent(Inherited.class)).isTrue();
     }
 
+    // ── @TransactionalValidated ───────────────────────────────────────────────
+
+    @Test
+    void transactionalValidated_hasInterceptorBinding() {
+        assertThat(TransactionalValidated.class.isAnnotationPresent(InterceptorBinding.class)).isTrue();
+    }
+
+    @Test
+    void transactionalValidated_hasDmxTransactionalBinding() {
+        assertThat(TransactionalValidated.class.isAnnotationPresent(DmxTransactionalBinding.class)).isTrue();
+    }
+
+    @Test
+    void transactionalValidated_hasRuntimeRetention() {
+        var retention = TransactionalValidated.class.getAnnotation(Retention.class);
+        assertThat(retention).isNotNull();
+        assertThat(retention.value()).isEqualTo(RetentionPolicy.RUNTIME);
+    }
+
+    @Test
+    void transactionalValidated_isInherited() {
+        assertThat(TransactionalValidated.class.isAnnotationPresent(Inherited.class)).isTrue();
+    }
+
     // ── TransactionalDmxInterceptor ───────────────────────────────────────────
 
     @Test
@@ -111,7 +135,7 @@ class AnnotationsTest {
         assertThat(ctor.isAnnotationPresent(Inject.class)).isTrue();
     }
 
-    // ── TxResult & TxTry CDI scope ────────────────────────────────────────────
+    // ── TxResult, TxTry & TxValidated CDI scope ────────────────────────────────────────────
 
     @Test
     void txResult_isApplicationScoped() {
@@ -132,6 +156,17 @@ class AnnotationsTest {
     @Test
     void txTry_injectConstructor_hasInject() throws NoSuchMethodException {
         var ctor = TxTry.class.getDeclaredConstructor(jakarta.transaction.TransactionManager.class);
+        assertThat(ctor.isAnnotationPresent(Inject.class)).isTrue();
+    }
+
+    @Test
+    void txValidated_isApplicationScoped() {
+        assertThat(TxValidated.class.isAnnotationPresent(ApplicationScoped.class)).isTrue();
+    }
+
+    @Test
+    void txValidated_injectConstructor_hasInject() throws NoSuchMethodException {
+        var ctor = TxValidated.class.getDeclaredConstructor(jakarta.transaction.TransactionManager.class);
         assertThat(ctor.isAnnotationPresent(Inject.class)).isTrue();
     }
 }

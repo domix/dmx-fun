@@ -9,13 +9,12 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Internal meta interceptor binding shared by {@link TransactionalResult} and
- * {@link TransactionalTry}.
+ * Internal meta interceptor binding shared by {@link TransactionalResult},
+ * {@link TransactionalTry} and {@link TransactionalValidated}.
  *
  * <p>Per CDI §2.7.1.1, an interceptor binding type may transitively declare another
- * interceptor binding type. Both {@link TransactionalResult} and {@link TransactionalTry}
- * carry this annotation, so {@link TransactionalDmxInterceptor} — which is bound to
- * {@code @DmxTransactionalBinding} — activates for methods annotated with either one.
+ * interceptor binding type. The three annotations carry this one, so {@link TransactionalDmxInterceptor} — which is bound to
+ * {@code @DmxTransactionalBinding} — activates for methods annotated with any of them.
  */
 @InterceptorBinding
 @Inherited

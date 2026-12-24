@@ -83,7 +83,8 @@ const categoryCounts = countByCategory(allPostsForCounts);
                           {post.data.pubDate.toLocaleDateString('en-US', {
                               year: 'numeric',
                               month: 'long',
-                              day: 'numeric'
+                              day: 'numeric',
+                              timeZone: 'UTC'
                           })}
                       </time>
                       <span class="meta-separator">•</span>
@@ -133,7 +134,7 @@ const categoryCounts = countByCategory(allPostsForCounts);
   .blog-header h1 {
     font-size: 3rem;
     margin-bottom: 1rem;
-    background: linear-gradient(135deg, var(--color-primary), #6366f1);
+    background: var(--gradient-title);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;

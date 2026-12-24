@@ -1,15 +1,25 @@
 # Verifies that the spring-boot-sample runs correctly against multiple Spring Boot versions.
-# Mirrors the matrix used in spring-boot-compatibility.yaml (Boot 3.3+ only, since the
-# sample targets that baseline for Spring Boot Docker Compose support).
+# Uses the same matrix as spring-boot-compatibility.yaml.
 #
 # Triggered on pull requests that touch spring-boot-sample/**, spring-boot/**, spring/**,
 # the version catalog, or this workflow file.
 # To run a specific version locally:
-#   ./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.4.13
+#   ./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.5.16
 name: Spring Boot sample compatibility
 
 on:
   pull_request:
+    paths:
+      - 'samples/spring-boot-sample/**'
+      - 'frameworks/spring-boot/**'
+      - 'frameworks/spring/**'
+      - 'gradle/libs.versions.toml'
+      - 'settings.gradle'
+      - '.github/workflows/spring-boot-sample-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
     paths:
       - 'samples/spring-boot-sample/**'
       - 'frameworks/spring-boot/**'
@@ -22,8 +32,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # A network failure in one version must not cancel the others.
+      fail-fast: false
       matrix:
-        spring-boot-version: ['3.4.13', '3.5.13', '4.1.2']
+        # Keep the list equal to the one in spring-boot-compatibility.yaml.
+        spring-boot-version: ['3.5.16', '4.0.11', '4.1.4', '4.2.1']
     name: Spring Boot ${{ matrix.spring-boot-version }}
     steps:
       - uses: actions/checkout@v6.0.2

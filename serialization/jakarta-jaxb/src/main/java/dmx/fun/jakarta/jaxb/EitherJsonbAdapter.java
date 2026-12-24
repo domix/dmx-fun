@@ -16,13 +16,14 @@ import org.jspecify.annotations.NullMarked;
  * </ul>
  */
 @NullMarked
-public final class EitherJsonbAdapter implements JsonbAdapter<Either<?, ?>, Map<String, Object>> {
+@SuppressWarnings("rawtypes")
+public final class EitherJsonbAdapter implements JsonbAdapter<Either, Map<String, Object>> {
 
     /** Creates a new instance. */
     public EitherJsonbAdapter() {}
 
     @Override
-    public Map<String, Object> adaptToJson(Either<?, ?> obj) throws Exception {
+    public Map<String, Object> adaptToJson(Either obj) throws Exception {
         var map = new LinkedHashMap<String, Object>();
 
         obj
@@ -33,7 +34,7 @@ public final class EitherJsonbAdapter implements JsonbAdapter<Either<?, ?>, Map<
     }
 
     @Override
-    public Either<?, ?> adaptFromJson(Map<String, Object> obj) throws Exception {
+    public Either adaptFromJson(Map<String, Object> obj) throws Exception {
         if (obj.containsKey("right") && obj.containsKey("left")) {
             throw new IllegalArgumentException("Ambiguous Either JSON: both 'right' and 'left' keys present");
         }

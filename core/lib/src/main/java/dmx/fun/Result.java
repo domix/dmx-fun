@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -18,6 +19,7 @@ import java.util.stream.Gatherer;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 
 /**
@@ -213,6 +215,19 @@ public sealed interface Result<Value, Error> extends Bicontainer<Value, Error> p
             case Err<Value, Error> err -> err.error();
             case Ok<Value, Error> _ -> throw new NoSuchElementException("No error present.");
         };
+    }
+
+    /**
+     * Returns the success value if present, or {@code null} otherwise.
+     *
+     * <p>Declared here, and not only in the package-private parent interface, so that libraries
+     * that look up getters by reflection find a public method.
+     *
+     * @return the success value, or {@code null} if this is an {@code Err}
+     */
+    @Override
+    default @Nullable Value getOrNull() {
+        return Bicontainer.super.getOrNull();
     }
 
     /**
@@ -1129,6 +1144,88 @@ public sealed interface Result<Value, Error> extends Bicontainer<Value, Error> p
                 };
             };
         };
+    }
+
+    // ---------- zipWith / map2 / map3 ----------
+
+    /**
+     * Combines the value of this {@code Result} with the value of {@code other}.
+     * Fail-fast: returns the first {@code Err} encountered, this {@code Result} before
+     * {@code other}.
+     *
+     * @param <B>      value type of {@code other}
+     * @param <R>      result value type
+     * @param other    the {@code Result} to combine with; must not be {@code null}
+     * @param combiner function applied to both values; must not be {@code null}
+     *                 and must not return {@code null}
+     * @return {@code Ok(combiner(value, b))} if both are {@code Ok}, otherwise the first
+     *         {@code Err}
+     * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
+     */
+    default <B, R> Result<R, Error> zipWith(
+            Result<? extends B, ? extends Error> other,
+            BiFunction<? super Value, ? super B, ? extends R> combiner) {
+        Objects.requireNonNull(other, "other");
+        Objects.requireNonNull(combiner, "combiner");
+        return map2(this, other, combiner);
+    }
+
+    /**
+     * Combines two {@code Result} values using a {@link BiFunction}.
+     * Fail-fast: returns the first {@code Err} encountered.
+     *
+     * @param <V1>     value type of the first result
+     * @param <V2>     value type of the second result
+     * @param <R>      result value type
+     * @param <E>      shared error type
+     * @param r1       first result; must not be {@code null}
+     * @param r2       second result; must not be {@code null}
+     * @param combiner function applied to both values; must not be {@code null}
+     *                 and must not return {@code null}
+     * @return {@code Ok(combiner(v1, v2))} if both are {@code Ok}, otherwise the first
+     *         {@code Err}
+     * @throws NullPointerException if any argument is {@code null}
+     */
+    static <V1, V2, R, E> Result<R, E> map2(
+            Result<? extends V1, ? extends E> r1,
+            Result<? extends V2, ? extends E> r2,
+            BiFunction<? super V1, ? super V2, ? extends R> combiner) {
+        Objects.requireNonNull(r1, "r1");
+        Objects.requireNonNull(r2, "r2");
+        Objects.requireNonNull(combiner, "combiner");
+        return switch (r1) {
+            case Err<?, ? extends E> e -> Result.err(e.error());
+            case Ok<? extends V1, ?> ok1 -> switch (r2) {
+                case Err<?, ? extends E> e -> Result.err(e.error());
+                case Ok<? extends V2, ?> ok2 -> Result.ok(Objects.requireNonNull(
+                    combiner.apply(ok1.value(), ok2.value()), "combiner returned null"));
+            };
+        };
+    }
+
+    /**
+     * Alias for {@link #zipWith3}, with the name that {@link Option#map3} uses.
+     *
+     * @param <V1>     value type of the first result
+     * @param <V2>     value type of the second result
+     * @param <V3>     value type of the third result
+     * @param <R>      result value type
+     * @param <E>      shared error type
+     * @param r1       first result; must not be {@code null}
+     * @param r2       second result; must not be {@code null}
+     * @param r3       third result; must not be {@code null}
+     * @param combiner function applied to the three values; must not be {@code null}
+     *                 and must not return {@code null}
+     * @return {@code Ok(combiner(v1, v2, v3))} if all three are {@code Ok}, otherwise the
+     *         first {@code Err}
+     * @throws NullPointerException if any argument is {@code null}
+     */
+    static <V1, V2, V3, R, E> Result<R, E> map3(
+            Result<? extends V1, ? extends E> r1,
+            Result<? extends V2, ? extends E> r2,
+            Result<? extends V3, ? extends E> r3,
+            TriFunction<? super V1, ? super V2, ? super V3, ? extends R> combiner) {
+        return zipWith3(r1, r2, r3, combiner);
     }
 
     // ---------- zip4 ----------

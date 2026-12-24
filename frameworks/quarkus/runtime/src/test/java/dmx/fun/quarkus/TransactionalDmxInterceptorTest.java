@@ -2,10 +2,12 @@ package dmx.fun.quarkus;
 
 import dmx.fun.Result;
 import dmx.fun.Try;
+import dmx.fun.Validated;
 import jakarta.transaction.Status;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.TransactionalException;
 import java.lang.reflect.Method;
+import java.util.concurrent.ExecutionException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +44,19 @@ class TransactionalDmxInterceptorTest {
 
     /** No annotation — predicate always returns false → always commits */
     static class PlainTarget {
+        Object doWork() { return null; }
+    }
+
+    /** Method-level @TransactionalValidated, overriding the type set on the class */
+    @TransactionalValidated(Transactional.TxType.NEVER)
+    static class ValidatedMethodTarget {
+        @TransactionalValidated(Transactional.TxType.MANDATORY)
+        Object doWork() { return null; }
+    }
+
+    /** Class-level @TransactionalValidated */
+    @TransactionalValidated(Transactional.TxType.REQUIRES_NEW)
+    static class ValidatedClassTarget {
         Object doWork() { return null; }
     }
 
@@ -190,6 +205,52 @@ class TransactionalDmxInterceptorTest {
         assertThat(tx.rollbackCount).isEqualTo(1);
     }
 
+    // ── @TransactionalValidated ──────────────────────────────────────────────
+
+    @Test
+    void classValidated_validReturn_commits_withTheTypeOfTheClass() throws Exception {
+        interceptor.intercept(new StubInvocationContext(
+            new ValidatedClassTarget(), doWork(ValidatedClassTarget.class),
+            () -> Validated.valid("value")));
+
+        assertThat(tx.suspendCount).isEqualTo(1);
+        assertThat(tx.commitCount).isEqualTo(1);
+        assertThat(tx.rollbackCount).isEqualTo(0);
+    }
+
+    @Test
+    void classValidated_invalidReturn_rollsBack() throws Exception {
+        interceptor.intercept(new StubInvocationContext(
+            new ValidatedClassTarget(), doWork(ValidatedClassTarget.class),
+            () -> Validated.invalid("error")));
+
+        assertThat(tx.commitCount).isEqualTo(0);
+        assertThat(tx.rollbackCount).isEqualTo(1);
+    }
+
+    @Test
+    void methodValidated_typeOfTheMethod_winsOverTheClass() {
+        var ctx = new StubInvocationContext(
+            new ValidatedMethodTarget(), doWork(ValidatedMethodTarget.class),
+            () -> Validated.valid("value"));
+
+        assertThatThrownBy(() -> interceptor.intercept(ctx))
+            .isInstanceOf(TransactionalException.class)
+            .hasMessageContaining("MANDATORY");
+    }
+
+    @Test
+    void methodValidated_invalidReturn_marksJoinedTxRollbackOnly() throws Exception {
+        tx.statusToReturn = Status.STATUS_ACTIVE;
+
+        interceptor.intercept(new StubInvocationContext(
+            new ValidatedMethodTarget(), doWork(ValidatedMethodTarget.class),
+            () -> Validated.invalid("error")));
+
+        assertThat(tx.beginCount).isEqualTo(0);
+        assertThat(tx.setRollbackOnlyCount).isEqualTo(1);
+    }
+
     // ── No annotation — predicate always false ────────────────────────────────
 
     @Test
@@ -264,6 +325,43 @@ class TransactionalDmxInterceptorTest {
 
         assertThat(tx.rollbackCount).isEqualTo(1);
         assertThat(tx.commitCount).isEqualTo(0);
+    }
+
+    @Test
+    void interruptedException_restoresInterruptFlagAfterRollback() {
+        assertInterruptFlagRestored(ResultMethodTarget.class, new InterruptedException("stop"));
+    }
+
+    @Test
+    void interruptedException_inCauseChain_restoresInterruptFlagAfterRollback() {
+        assertInterruptFlagRestored(
+            TryMethodTarget.class, new ExecutionException(new InterruptedException("stop")));
+    }
+
+    @Test
+    void checkedException_withoutInterruption_leavesInterruptFlagClear() {
+        var ctx = new StubInvocationContext(
+            new ResultMethodTarget(), doWork(ResultMethodTarget.class),
+            () -> { throw new Exception("checked"); });
+
+        assertThatThrownBy(() -> interceptor.intercept(ctx)).isInstanceOf(RuntimeException.class);
+
+        assertThat(Thread.currentThread().isInterrupted()).isFalse();
+    }
+
+    private void assertInterruptFlagRestored(Class<?> target, Exception thrown) {
+        var ctx = new StubInvocationContext(this, doWork(target), () -> { throw thrown; });
+        try {
+            assertThatThrownBy(() -> interceptor.intercept(ctx))
+                .isExactlyInstanceOf(RuntimeException.class)
+                .hasCause(thrown);
+
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            assertThat(tx.rollbackCount).isEqualTo(1);
+            assertThat(tx.interruptedOnRollback).isFalse();
+        } finally {
+            Thread.interrupted(); // do not leak the flag into other tests
+        }
     }
 
     // ── TxType resolution ─────────────────────────────────────────────────────

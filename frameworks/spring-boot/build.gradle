@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 // ── Spring Boot autoconfiguration module ──────────────────────────────────────
 // Wires the fun-spring beans (TxResult, TxTry, TxValidated, DmxTransactionalAspect),
 // fun-tracing (DmxTracing), and fun-observation (DmxObservation) into a Spring Boot
@@ -7,6 +9,9 @@ plugins {
     id 'dmx-fun.java-module'
 }
 
+// Spring Boot version under test: overridable for the CI compatibility matrix.
+//   ./gradlew :frameworks:spring-boot:test -PspringBootVersion=3.5.16
+def springBootVersion        = findProperty('springBootVersion')        ?: libs.versions.springBoot.get()
 def micrometerTracingVersion = findProperty('micrometerTracingVersion') ?: libs.versions.micrometerTracing.get()
 def micrometerVersion        = findProperty('micrometerVersion')        ?: libs.versions.micrometer.get()
 
@@ -34,10 +39,8 @@ dependencies {
     compileOnly libs.spring.webflux                    // ServerResponse (for @ConditionalOnClass guard)
     compileOnly libs.reactor.core                      // Mono (referenced by ThrowableHttpMapper)
 
-    // Tests run against the version passed via -PspringBootVersion=X.Y.Z,
-    // falling back to the catalog version locally.
-    testImplementation "org.springframework.boot:spring-boot-autoconfigure:${findProperty('springBootVersion') ?: libs.versions.springBoot.get()}"
-    testImplementation "org.springframework.boot:spring-boot-test:${findProperty('springBootVersion') ?: libs.versions.springBoot.get()}"
+    testImplementation "org.springframework.boot:spring-boot-autoconfigure:${springBootVersion}"
+    testImplementation "org.springframework.boot:spring-boot-test:${springBootVersion}"
     testImplementation libs.spring.context
     testImplementation libs.spring.tx
     testImplementation libs.aspectj.weaver
@@ -62,12 +65,53 @@ dependencies {
     testImplementation libs.spring.jdbc
 }
 
+// The tests run with the Spring Framework that the Boot version under test manages, as an
+// application would, and not with the catalog version.
+configurations {
+    springBootManaged {
+        canBeConsumed = false
+    }
+}
+dependencies {
+    springBootManaged platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+    springBootManaged 'org.springframework:spring-core'
+}
+def versionsIn = { configuration, String group ->
+    configuration.incoming.artifacts.resolvedArtifacts.map { artifacts ->
+        artifacts.collect { it.id.componentIdentifier }
+            .findAll { it instanceof ModuleComponentIdentifier && it.group == group }
+            .collect { it.version }.unique()
+    }
+}
+def managedSpring = versionsIn(configurations.springBootManaged, 'org.springframework')
+configurations.testRuntimeClasspath {
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'org.springframework') {
+            details.useVersion managedSpring.get().first()
+        }
+    }
+}
+
+// Fails when the tests would run against other versions, which otherwise goes unnoticed.
+def requestedBoot  = springBootVersion.toString()
+def resolvedBoot   = versionsIn(configurations.testRuntimeClasspath, 'org.springframework.boot')
+def resolvedSpring = versionsIn(configurations.testRuntimeClasspath, 'org.springframework')
+tasks.named('test') {
+    doFirst {
+        if (resolvedBoot.get() != [requestedBoot] || resolvedSpring.get() != managedSpring.get()) {
+            throw new GradleException("Requested Spring Boot ${requestedBoot} with Spring Framework ${managedSpring.get()}, " +
+                "but the tests resolve ${resolvedBoot.get()} with ${resolvedSpring.get()}")
+        }
+        logger.lifecycle("Testing with Spring Boot ${requestedBoot} and Spring Framework ${resolvedSpring.get().first()}")
+    }
+}
+
 // spring.boot.autoconfigure is required static (optional at runtime): add it
 // explicitly so the JVM resolves it into the module graph during tests.
 jpmsTest {
     moduleName   = 'dmx.fun.spring.boot'
     extraModules = ['spring.boot.autoconfigure', 'org.aspectj.weaver', 'java.sql', 'spring.webmvc', 'spring.web', 'jakarta.servlet', 'dmx.fun.jackson2', 'com.fasterxml.jackson.databind', 'dmx.fun.jackson3', 'tools.jackson.databind', 'micrometer.tracing', 'dmx.fun.tracing', 'micrometer.core', 'dmx.fun.observation', 'dmx.fun.spring.webflux', 'spring.webflux', 'reactor.core']
-    extraOpens   = ['ALL-UNNAMED', 'spring.core', 'spring.beans', 'spring.context', 'spring.aop', 'spring.boot.autoconfigure', 'spring.webmvc', 'spring.web', 'spring.webflux', 'com.fasterxml.jackson.databind', 'tools.jackson.databind']
+    extraOpens   = ['ALL-UNNAMED', 'spring.beans', 'spring.context', 'spring.aop', 'spring.boot.autoconfigure', 'spring.webmvc', 'spring.web', 'spring.webflux', 'com.fasterxml.jackson.databind', 'tools.jackson.databind']
 }
 
 mavenPublishing {

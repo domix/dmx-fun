@@ -3,6 +3,7 @@ package dmx.fun.http;
 import static dmx.fun.assertj.DmxFunAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -228,11 +230,60 @@ class DmxHttpClientTest {
         }
 
         @Test
-        void deserializerExceptionBecomesNetworkFailure() {
+        void deserializerExceptionBecomesDeserializationFailure() {
             handle("/not-a-number", 200, "NaN");
             var result = client.send(request("/not-a-number"), BodyHandlers.ofString(), Integer::parseInt);
             assertThat(result).isErr();
+            var failure = (HttpError.DeserializationFailure) result.getError();
+            assertThat(failure.cause()).isInstanceOf(NumberFormatException.class);
+        }
+
+        @Test
+        void checkedDeserializerExceptionBecomesDeserializationFailure() {
+            handle("/ok", 200, "hello");
+            var malformed = new IOException("malformed");
+            var result = client.send(request("/ok"), BodyHandlers.ofString(), body -> {
+                throw malformed;
+            });
+            assertThat(result).containsError(new HttpError.DeserializationFailure(malformed));
+        }
+
+        @Test
+        void nullFromDeserializerBecomesDeserializationFailure() {
+            handle("/ok", 200, "hello");
+            var result = client.send(request("/ok"), BodyHandlers.ofString(), body -> null);
+            assertThat(result).isErr();
+            var failure = (HttpError.DeserializationFailure) result.getError();
+            assertThat(failure.cause()).isInstanceOf(NullPointerException.class);
+        }
+
+        @Test
+        void networkFailureSkipsDeserializer() {
+            server.stop(0);
+            var result = client.send(request("/gone"), BodyHandlers.ofString(), Integer::parseInt);
+            assertThat(result).isErr();
             assertThat(result.getError()).isInstanceOf(HttpError.NetworkFailure.class);
+        }
+
+        @Test
+        void interruptedDeserializerRethrowsAndRestoresInterruptFlag() {
+            handle("/ok", 200, "hello");
+            var interruption = new InterruptedException("stop");
+            var thrown = catchThrowable(() -> client.send(request("/ok"), BodyHandlers.ofString(), body -> {
+                throw interruption;
+            }));
+            // Reads and clears the flag so the other tests are not affected.
+            assertThat(Thread.interrupted()).isTrue();
+            assertThat(thrown).isInstanceOf(CompletionException.class).hasCause(interruption);
+        }
+
+        @Test
+        void fatalErrorWrappedByDeserializerIsRethrown() {
+            handle("/ok", 200, "hello");
+            var fatal = new OutOfMemoryError("boom");
+            assertThatThrownBy(() -> client.send(request("/ok"), BodyHandlers.ofString(), body -> {
+                throw new IOException(fatal);
+            })).isSameAs(fatal);
         }
 
         @Test

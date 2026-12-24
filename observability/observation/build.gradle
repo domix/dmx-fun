@@ -8,7 +8,7 @@ plugins {
 }
 
 // Micrometer version: overridable for CI compatibility matrix.
-//   ./gradlew :observation:test -PmicrometerVersion=1.16.5
+//   ./gradlew :observability:observation:test -PmicrometerVersion=1.16.5
 def micrometerVersion = findProperty('micrometerVersion') ?: libs.versions.micrometer.get()
 
 dependencies {

@@ -47,14 +47,14 @@ const modules = [
     { name: 'Jackson',              href: `${base}guide/jackson`,             summary: 'Serializers and deserializers for all dmx-fun types via the optional fun-jackson3 (Jackson 3) and fun-jackson2 (Jackson 2) modules.',                                                                                                                                                       tag: 'JSON' },
     { name: 'AssertJ',              href: `${base}guide/assertj`,             summary: 'Fluent AssertJ custom assertions for Option, Result, Try, Validated, and Tuple types.',                                                                                                                                                          tag: 'Testing' },
     { name: 'Spring',               href: `${base}guide/spring`,              summary: 'TxResult and TxTry: programmatic transaction support that rolls back when Result.isError() or Try.isFailure(), without relying on exceptions.',                                                                                                  tag: 'Spring' },
-    { name: 'Quarkus',              href: `${base}guide/quarkus`,             summary: 'TxResult and TxTry: CDI transaction support that rolls back when Result.isError() or Try.isFailure(). Declarative @TransactionalResult and @TransactionalTry via a CDI interceptor.',                                                           tag: 'Quarkus' },
+    { name: 'Quarkus',              href: `${base}guide/quarkus`,             summary: 'TxResult, TxTry and TxValidated: CDI transaction support that rolls back when Result.isError(), Try.isFailure() or Validated.isInvalid(). Declarative @TransactionalResult, @TransactionalTry and @TransactionalValidated via a CDI interceptor.',                                                           tag: 'Quarkus' },
     { name: 'Resilience4J',         href: `${base}guide/resilience4j`,        summary: 'Adapters for Retry, CircuitBreaker, RateLimiter, and Bulkhead that return Try or Result instead of throwing exceptions.',                                                                                                                         tag: 'Resilience' },
     { name: 'Micrometer',           href: `${base}guide/micrometer`,          summary: 'Automatic counters, timers, and failure metrics for Try and Result executions via DmxMicrometer.',                                                                                                                                               tag: 'Observability' },
     { name: 'Micrometer Tracing',   href: `${base}guide/tracing`,             summary: 'Automatic distributed tracing spans for Try and Result executions via DmxTracing.',                                                                                                                                                              tag: 'Observability' },
     { name: 'Micrometer Observation', href: `${base}guide/observation`,       summary: 'Metrics and distributed tracing spans for Try and Result executions — both signals from a single DmxObservation call.',                                                                                                                          tag: 'Observability' },
     { name: 'Jakarta Validation',   href: `${base}guide/jakarta-validation`,  summary: 'DmxValidator bridges Jakarta Bean Validation with Validated<NonEmptyList<E>, A> so all constraint violations accumulate without throwing ConstraintViolationException.',                                                                         tag: 'Validation' },
     { name: 'Jakarta JSON-B + JAXB', href: `${base}guide/jakarta-jaxb`,      summary: 'JsonbAdapter and XmlAdapter implementations for all dmx-fun types via the optional fun-jakarta-jaxb module.',                                                                                                                                    tag: 'Serialization' },
-    { name: 'HTTP Client',          href: `${base}guide/http`,                summary: 'Wraps java.net.http.HttpClient so every call returns Result<T, HttpError> with typed variants for 4xx, 5xx, timeouts, and network failures.',                                                                                                    tag: 'HTTP' },
+    { name: 'HTTP Client',          href: `${base}guide/http`,                summary: 'Wraps java.net.http.HttpClient so every call returns Result<T, HttpError> with typed variants for 4xx, 5xx, timeouts, network failures, and unreadable bodies.',                                                                                                    tag: 'HTTP' },
 ];
 
 const contributing = [
@@ -229,7 +229,7 @@ const decisions = [
     font-weight: 800;
     line-height: 1.15;
     margin: 0 0 0.75rem;
-    background: linear-gradient(135deg, var(--color-primary), #6366f1);
+    background: var(--gradient-title);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -609,9 +609,9 @@ const decisions = [
   .accent-violet::before { background: #8b5cf6; }
 
   /* Indigo */
-  .color-indigo { background: rgba(99,102,241,.12); color: #6366f1; border-color: rgba(99,102,241,.3); }
-  .accent-indigo:hover { border-color: #6366f1; }
-  .accent-indigo::before { background: #6366f1; }
+  .color-indigo { background: rgba(99,102,241,.12); color: var(--color-accent); border-color: rgba(99,102,241,.3); }
+  .accent-indigo:hover { border-color: var(--color-accent); }
+  .accent-indigo::before { background: var(--color-accent); }
 
   /* Orange */
   .color-orange { background: rgba(249,115,22,.12); color: #f97316; border-color: rgba(249,115,22,.3); }

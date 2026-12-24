@@ -131,6 +131,18 @@ Return `this` for chaining.
 Terminal side-effecting variant of `fold`. Both consumers return void.
 Use for logging, metrics, or dispatching to side-effecting systems.
 
+### Combining independent values
+
+`zipWith(other, combiner)` combines two `Result` values, and the static `map2` and `map3`
+take two or three. They are fail-fast: the first `Err` is returned and the combiner is not
+called. `Result.zip`, `zip3`, and `zip4` collect the values in a tuple instead. To report
+every error, use [`Validated`](validated).
+
+```java
+Result<Order, AppError> order = customer.zipWith(cart, Order::new);
+Result<Account, AppError> account = Result.map3(id, owner, balance, Account::new);
+```
+
 ## Recovery and fallbacks
 
 Recovery operations convert an `Err` back to an `Ok` by inspecting the error value.

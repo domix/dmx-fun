@@ -56,7 +56,8 @@ The site is served under the `/dmx-fun/` base path to match GitHub Pages.
 
 ### No `null` in the public API
 
-All public methods must be annotated with `@NullMarked` (via the package-info or class-level annotation).
+Every public top-level type, except annotations, must be annotated with `@NullMarked`. It also covers
+the types nested inside; there are no package-level annotations.
 Return `Option<T>` instead of a nullable type; accept `@Nullable` parameters only when the absence is
 meaningful to the implementation.
 The choice of jspecify as the null-safety annotation library is documented in <a href={`${base}adr/adr-008-jspecify-null-safety`}>ADR-008 — jspecify (@NullMarked, @Nullable) for null safety</a>.
@@ -92,6 +93,30 @@ Test method names follow the pattern `<condition>_<expected outcome>`, written i
 @Test
 void emptyOption_mapReturnsNone() { ... }
 ```
+
+### Architecture rules
+
+The conventions that the compiler cannot check are tests in `:core:architecture`, written with
+[ArchUnit](https://www.archunit.org/). They read the compiled classes of every published module:
+
+```bash
+./gradlew :core:architecture:test
+```
+
+`ArchitectureTest` has the rules for every module, and `IntegrationFamiliesTest` those for one kind
+of class, such as the adapters or the Spring Boot auto-configurations. The full list is in
+<a href={`${base}adr/adr-026-architecture-rules`}>ADR-026 — Architecture rules checked with ArchUnit</a>.
+
+**When a rule fails**, the message names the class and the reason. Fix the class. If the convention
+really does not apply to it, add the exception to the rule, with a comment that says why.
+
+**To add a rule:**
+1. Write it in one of those two test classes, never inside a module, and check it against
+   `PRODUCTION_CLASSES`, which has the classes of every module.
+2. Explain the convention with `because(...)`. It is part of the failure message.
+3. Fix the existing violations, or name them as exceptions. Do not use `FreezingArchRule`.
+4. Break the convention on purpose and check that the rule fails.
+5. Add the rule to the table in ADR-026.
 
 ## Commit convention
 
@@ -139,10 +164,10 @@ that follow explain each one in detail.
 | `publish.yml`                     | push to `main` (stable version)     | Publish to Maven Central + create GH tag    |
 | `publish-snapshot.yml`            | push to `main` (SNAPSHOT version)   | Publish SNAPSHOT to Maven Central           |
 | `pages.yml`                       | push to `main`, manual dispatch     | Build Javadoc + Astro site → GitHub Pages   |
-| `assertj-compatibility.yaml`      | PR touching `assertj/**`            | Matrix: AssertJ 3.21 – 3.27                 |
-| `jackson2-compatibility.yaml`      | PR touching `serialization/jackson2/**`            | Matrix: Jackson 2.14 – 2.23                 |
-| `jackson3-compatibility.yaml`      | PR touching `serialization/jackson3/**`            | Matrix: Jackson 3.0 – 3.3                   |
-| `spring-compatibility.yaml`       | PR touching `spring/**`             | Matrix: Spring 6.0 – 7.0                   |
+| `assertj-compatibility.yaml`      | PR or push to `main` touching `core/assertj/**` | Matrix: AssertJ 3.21 – 3.27                 |
+| `jackson2-compatibility.yaml`     | PR or push to `main` touching `serialization/jackson2/**` | Matrix: Jackson 2.14 – 2.23                 |
+| `jackson3-compatibility.yaml`     | PR or push to `main` touching `serialization/jackson3/**` | Matrix: Jackson 3.0 – 3.3                   |
+| `spring-compatibility.yaml`       | PR or push to `main` touching `frameworks/spring/**` | Matrix: Spring 6.2 – 7.1                   |
 
 ### `gradle.yml` — Main CI
 
@@ -219,19 +244,26 @@ the version catalog entry when the property is absent (safe for local developmen
 | `assertj-compatibility.yaml`     | `-PassertjVersion`   | `3.21.0` – `3.27.7`    |
 | `jackson2-compatibility.yaml`     | `-Pjackson2Version`   | `2.14.3` – `2.23.0`    |
 | `jackson3-compatibility.yaml`     | `-Pjackson3Version`   | `3.0.4` – `3.3.0`      |
-| `spring-compatibility.yaml`      | `-PspringVersion`    | `6.0.23` – `7.0.10`     |
+| `spring-compatibility.yaml`      | `-PspringVersion`    | `6.2.19` – `7.1.1`      |
 
 To run a specific version locally:
 
 ```bash
-./gradlew :assertj:test -PassertjVersion=3.25.3
+./gradlew :core:assertj:test -PassertjVersion=3.25.3
 ./gradlew :serialization:jackson2:test -Pjackson2Version=2.17.3
 ./gradlew :serialization:jackson3:test -Pjackson3Version=3.1.8
-./gradlew :spring:test  -PspringVersion=6.1.21
+./gradlew :frameworks:spring:test  -PspringVersion=6.2.19
 ```
+
+A Spring Framework or Spring Boot line is in its matrix while that line supports Java 25, the
+version dmx-fun requires. Use the latest patch of each line.
 
 When you add a new module with an optional peer dependency, create
 `.github/workflows/{module}-compatibility.yaml` following this same pattern.
+Give it both triggers, `pull_request` and `push` to `main`, with the same `paths`: the
+Gradle cache is only saved on `main`, so the run after a merge is what caches every
+version of the matrix for later pull requests. Set `fail-fast: false` so a network
+failure in one version does not cancel the others.
 See step 6 of the [Adding a New Module](./module-conventions) guide for details.
 
 ---

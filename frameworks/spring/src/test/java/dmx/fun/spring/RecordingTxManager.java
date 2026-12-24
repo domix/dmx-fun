@@ -7,14 +7,23 @@ import org.springframework.transaction.TransactionStatus;
 class RecordingTxManager implements PlatformTransactionManager {
     private final PlatformTransactionManager delegate;
     private boolean used = false;
+    private boolean rolledBack = false;
+    private boolean interruptedOnRollback = false;
     private TransactionDefinition lastDefinition = null;
 
     RecordingTxManager(PlatformTransactionManager delegate) {
         this.delegate = delegate;
     }
 
-    void reset() { used = false; lastDefinition = null; }
+    void reset() {
+        used = false;
+        rolledBack = false;
+        interruptedOnRollback = false;
+        lastDefinition = null;
+    }
     boolean wasUsed() { return used; }
+    boolean wasRolledBack() { return rolledBack; }
+    boolean wasInterruptedOnRollback() { return interruptedOnRollback; }
     TransactionDefinition lastDefinition() { return lastDefinition; }
 
     @Override
@@ -28,5 +37,9 @@ class RecordingTxManager implements PlatformTransactionManager {
     public void commit(TransactionStatus status) { delegate.commit(status); }
 
     @Override
-    public void rollback(TransactionStatus status) { delegate.rollback(status); }
+    public void rollback(TransactionStatus status) {
+        rolledBack = true;
+        interruptedOnRollback = Thread.currentThread().isInterrupted();
+        delegate.rollback(status);
+    }
 }

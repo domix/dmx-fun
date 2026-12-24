@@ -3,6 +3,10 @@ package dmx.fun;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -689,6 +693,197 @@ class EitherTest {
         assertThatThrownBy(() -> e.match(l -> {}, null))
             .isInstanceOf(NullPointerException.class)
             .hasMessageContaining("onRight");
+    }
+
+    // -------------------------------------------------------------------------
+    // fromOptional / fromOption / fromResult / fromTry
+    // -------------------------------------------------------------------------
+
+    private static final Supplier<String> NOT_CALLED = () -> {
+        throw new AssertionError("must not be called");
+    };
+
+    @Test
+    void fromOptional_shouldReturnRight_whenPresent_withoutCallingSupplier() {
+        assertThat(Either.<String, Integer>fromOptional(Optional.of(1), NOT_CALLED)).isEqualTo(Either.right(1));
+    }
+
+    @Test
+    void fromOptional_shouldReturnLeft_whenEmpty() {
+        assertThat(Either.<String, Integer>fromOptional(Optional.empty(), () -> "none")).isEqualTo(Either.left("none"));
+    }
+
+    @Test
+    void fromOptional_shouldThrowNPE_onNulls() {
+        assertNpe(() -> Either.fromOptional(null, () -> "x"), "optional");
+        assertNpe(() -> Either.fromOptional(Optional.of(1), null), "leftIfEmpty");
+        assertNpe(() -> Either.fromOptional(Optional.empty(), () -> null), "leftIfEmpty returned null");
+    }
+
+    @Test
+    void fromOption_shouldReturnRight_whenSome_withoutCallingSupplier() {
+        assertThat(Either.<String, Integer>fromOption(Option.some(1), NOT_CALLED)).isEqualTo(Either.right(1));
+    }
+
+    @Test
+    void fromOption_shouldReturnLeft_whenNone() {
+        assertThat(Either.<String, Integer>fromOption(Option.none(), () -> "none")).isEqualTo(Either.left("none"));
+    }
+
+    @Test
+    void fromOption_shouldThrowNPE_onNulls() {
+        assertNpe(() -> Either.fromOption(null, () -> "x"), "option");
+        assertNpe(() -> Either.fromOption(Option.some(1), null), "leftIfNone");
+        assertNpe(() -> Either.fromOption(Option.none(), () -> null), "leftIfNone returned null");
+    }
+
+    @Test
+    void fromResult_shouldBeTheInverseOfToResult() {
+        var right = Either.<String, Integer>right(1);
+        var left = Either.<String, Integer>left("err");
+
+        assertThat(Either.<String, Integer>fromResult(right.toResult())).isEqualTo(right);
+        assertThat(Either.<String, Integer>fromResult(left.toResult())).isEqualTo(left);
+        assertNpe(() -> Either.fromResult(null), "result");
+    }
+
+    @Test
+    void fromTry_shouldReturnRight_whenSuccess() {
+        Either<String, Integer> e = Either.fromTry(Try.success(1), Throwable::getMessage);
+        assertThat(e).isEqualTo(Either.right(1));
+    }
+
+    @Test
+    void fromTry_shouldMapTheException_whenFailure() {
+        Either<String, Integer> e = Either.fromTry(Try.failure(new IllegalStateException("bad")), Throwable::getMessage);
+        assertThat(e).isEqualTo(Either.left("bad"));
+    }
+
+    @Test
+    void fromTry_shouldThrowNPE_onNulls() {
+        assertNpe(() -> Either.fromTry(null, Throwable::getMessage), "t");
+        assertNpe(() -> Either.fromTry(Try.success(1), null), "leftMapper");
+        assertNpe(() -> Either.fromTry(Try.failure(new RuntimeException()), _ -> null), "leftMapper returned null");
+    }
+
+    private static void assertNpe(ThrowingCallable call, String message) {
+        assertThatThrownBy(call).isInstanceOf(NullPointerException.class).hasMessage(message);
+    }
+
+    // -------------------------------------------------------------------------
+    // sequence / traverse
+    // -------------------------------------------------------------------------
+
+    @Test
+    void sequence_iterable_shouldCollectRightsInOrder() {
+        var inputs = List.of(Either.<String, Integer>right(1), Either.<String, Integer>right(2));
+        assertThat(Either.sequence(inputs)).isEqualTo(Either.right(List.of(1, 2)));
+    }
+
+    @Test
+    void sequence_iterable_shouldReturnFirstLeft() {
+        var inputs = List.of(
+            Either.<String, Integer>right(1), Either.<String, Integer>left("a"), Either.<String, Integer>left("b"));
+        assertThat(Either.sequence(inputs)).isEqualTo(Either.left("a"));
+    }
+
+    @Test
+    void sequence_shouldReturnEmptyList_whenEmpty() {
+        assertThat(Either.sequence(List.<Either<String, Integer>>of())).isEqualTo(Either.right(List.of()));
+        assertThat(Either.sequence(Stream.<Either<String, Integer>>empty())).isEqualTo(Either.right(List.of()));
+    }
+
+    @Test
+    void sequence_shouldReturnUnmodifiableList() {
+        var values = Either.sequence(List.of(Either.<String, Integer>right(1))).getRight();
+        assertThatThrownBy(() -> values.add(2)).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void sequence_stream_shouldStopAtFirstLeft_andCloseTheStream() {
+        var closed = new AtomicBoolean();
+        var infinite = Stream.iterate(1, n -> n + 1)
+            .map(n -> n < 3 ? Either.<String, Integer>right(n) : Either.<String, Integer>left("stop at " + n))
+            .onClose(() -> closed.set(true));
+
+        assertThat(Either.sequence(infinite)).isEqualTo(Either.left("stop at 3"));
+        assertThat(closed).isTrue();
+    }
+
+    @Test
+    void sequence_shouldThrowNPE_onNulls() {
+        assertNpe(() -> Either.sequence((Iterable<Either<String, Integer>>) null), "eithers");
+        assertNpe(() -> Either.sequence((Stream<Either<String, Integer>>) null), "eithers");
+        assertNpe(() -> Either.sequence(Stream.of(Either.<String, Integer>right(1), null)), "eithers contains null element");
+    }
+
+    private static Either<String, Integer> parse(String s) {
+        return Either.fromTry(Try.of(() -> Integer.parseInt(s)), _ -> "not a number: " + s);
+    }
+
+    @Test
+    void traverse_iterable_shouldCollectRightsInOrder() {
+        assertThat(Either.traverse(List.of("1", "2"), EitherTest::parse)).isEqualTo(Either.right(List.of(1, 2)));
+    }
+
+    @Test
+    void traverse_iterable_shouldNotMapElementsAfterTheFirstLeft() {
+        var seen = new ArrayList<String>();
+        var result = Either.traverse(List.of("1", "x", "3"), s -> {
+            seen.add(s);
+            return parse(s);
+        });
+
+        assertThat(result).isEqualTo(Either.left("not a number: x"));
+        assertThat(seen).containsExactly("1", "x");
+    }
+
+    @Test
+    void traverse_stream_shouldCloseTheStream_whenMapperThrows() {
+        var closed = new AtomicBoolean();
+        var values = Stream.of("1").onClose(() -> closed.set(true));
+
+        assertThatThrownBy(() -> Either.<String, String, Integer>traverse(values, _ -> {
+            throw new IllegalStateException("boom");
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(closed).isTrue();
+    }
+
+    @Test
+    void traverse_shouldThrowNPE_onNulls() {
+        assertNpe(() -> Either.traverse((Iterable<String>) null, EitherTest::parse), "values");
+        assertNpe(() -> Either.traverse((Stream<String>) null, EitherTest::parse), "values");
+        assertNpe(() -> Either.<String, String, Integer>traverse(List.of("1"), null), "mapper");
+        assertNpe(() -> Either.<String, String, Integer>traverse(Stream.of("1"), null), "mapper");
+        assertNpe(() -> Either.<String, String, Integer>traverse(List.of("1"), _ -> null),
+            "traverse mapper must not return null");
+    }
+
+    // -------------------------------------------------------------------------
+    // zip
+    // -------------------------------------------------------------------------
+
+    @Test
+    void zip_shouldCombineBothRights() {
+        Either<String, Tuple2<Integer, String>> zipped = Either.<String, Integer>right(1).zip(Either.right("a"));
+        assertThat(zipped).isEqualTo(Either.right(new Tuple2<>(1, "a")));
+    }
+
+    @Test
+    void zip_shouldReturnTheFirstLeft() {
+        var right = Either.<String, Integer>right(1);
+        var first = Either.<String, Integer>left("first");
+        var second = Either.<String, Integer>left("second");
+
+        assertThat(first.zip(right)).isEqualTo(Either.left("first"));
+        assertThat(right.zip(second)).isEqualTo(Either.left("second"));
+        assertThat(first.zip(second)).isEqualTo(Either.left("first"));
+    }
+
+    @Test
+    void zip_shouldThrowNPE_whenOtherIsNull_onBothSides() {
+        assertNpe(() -> Either.<String, Integer>right(1).zip(null), "other");
+        assertNpe(() -> Either.<String, Integer>left("x").zip(null), "other");
     }
 
     // -------------------------------------------------------------------------

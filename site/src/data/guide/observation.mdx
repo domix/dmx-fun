@@ -11,6 +11,8 @@ import {Content as DmxObserved}        from '../code/guide/observation/dmx-obser
 import {Content as RealWorld}          from '../code/guide/observation/real-world-example.mdx';
 import {Content as SpringBootAuto}     from '../code/guide/observation/spring-boot-auto.mdx';
 
+export const base = import.meta.env.BASE_URL;
+
 The `fun-observation` module instruments `Try` and `Result` executions using the
 **Micrometer Observation API** (`micrometer-core` ≥ 1.10). A single
 `observeTry` or `observeResult` call produces **both** metrics and distributed
@@ -55,6 +57,11 @@ registered `ObservationHandler`s:
 
 The observation is always stopped before the method returns, even when the
 supplier throws.
+
+A **fatal** failure, such as an `OutOfMemoryError` or an `InterruptedException`, is not
+returned as a `Failure`. It is recorded, the observation is stopped, and then it is rethrown; an
+interruption arrives as a `CompletionException` with the thread's interrupt flag set. See
+<a href={`${base}guide/try#fatal-failures--rethrowfatal`}>Fatal failures</a>.
 
 ## Exception key cardinality
 
@@ -211,5 +218,5 @@ pull request that touches the `observation/` module:
 To test locally against a specific version:
 
 ```bash
-./gradlew :observation:test -PmicrometerVersion=1.15.9
+./gradlew :observability:observation:test -PmicrometerVersion=1.15.9
 ```

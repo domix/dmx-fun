@@ -13,13 +13,14 @@ import org.jspecify.annotations.NullMarked;
  * {@code ["a", "b", "c"]}.
  */
 @NullMarked
-public final class NonEmptyListJsonbAdapter implements JsonbAdapter<NonEmptyList<?>, List<Object>> {
+@SuppressWarnings("rawtypes")
+public final class NonEmptyListJsonbAdapter implements JsonbAdapter<NonEmptyList, List<Object>> {
 
     /** Creates a new instance. */
     public NonEmptyListJsonbAdapter() {}
 
     @Override
-    public List<Object> adaptToJson(NonEmptyList<?> obj) throws Exception {
+    public List<Object> adaptToJson(NonEmptyList obj) throws Exception {
         var list = new ArrayList<>();
         list.add(obj.head());
         list.addAll(obj.tail());
@@ -27,7 +28,7 @@ public final class NonEmptyListJsonbAdapter implements JsonbAdapter<NonEmptyList
     }
 
     @Override
-    public NonEmptyList<?> adaptFromJson(List<Object> obj) throws Exception {
+    public NonEmptyList adaptFromJson(List<Object> obj) throws Exception {
         if (obj.isEmpty()) {
             throw new IllegalArgumentException("Cannot deserialize empty JSON array as NonEmptyList");
         }

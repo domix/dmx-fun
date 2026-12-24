@@ -1,5 +1,6 @@
 package dmx.fun.spring.webflux;
 
+import dmx.fun.Either;
 import dmx.fun.NonEmptyList;
 import dmx.fun.Option;
 import dmx.fun.Result;
@@ -115,6 +116,42 @@ public final class WebfluxEntity {
                 case Validated.Valid<NonEmptyList<E>, V> valid -> ResponseEntity.ok(valid.value());
                 case Validated.Invalid<NonEmptyList<E>, V> invalid ->
                     ResponseEntity.badRequest().body(invalid.error().toList());
+            })
+            .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Maps an {@link Either}: {@code Right(r)} → {@code 200} with {@code r}; {@code Left(l)} →
+     * {@code 422} with {@code l}; an empty source {@code Mono} → {@code 404}.
+     *
+     * @param source the upstream either
+     * @param <L>    the left body type
+     * @param <R>    the right body type
+     * @return a {@code Mono} emitting the response entity
+     */
+    public static <L, R> Mono<ResponseEntity<?>> fromEither(Mono<Either<L, R>> source) {
+        // By number: the HttpStatus constant has a different name in Spring 6.2 and 7.
+        return fromEither(source, left -> ResponseEntity.status(422).body(left));
+    }
+
+    /**
+     * Maps an {@link Either}: {@code Right(r)} → {@code 200} with {@code r}; {@code Left(l)} →
+     * {@code onLeft}; an empty source {@code Mono} → {@code 404}. {@code Either} is neutral, so
+     * {@code onLeft} may also return a success, for example {@code 202 Accepted}.
+     *
+     * @param source the upstream either
+     * @param onLeft maps the left value to a response entity
+     * @param <L>    the left type
+     * @param <R>    the right body type
+     * @return a {@code Mono} emitting the response entity
+     */
+    public static <L, R> Mono<ResponseEntity<?>> fromEither(
+        Mono<Either<L, R>> source, Function<? super L, ResponseEntity<?>> onLeft) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(onLeft, "onLeft");
+        return source.<ResponseEntity<?>>map(either -> switch (either) {
+                case Either.Right<L, R> right -> ResponseEntity.ok(right.value());
+                case Either.Left<L, R> left -> onLeft.apply(left.value());
             })
             .defaultIfEmpty(ResponseEntity.notFound().build());
     }

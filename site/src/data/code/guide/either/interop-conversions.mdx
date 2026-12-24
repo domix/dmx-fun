@@ -47,4 +47,11 @@ Either<String, Integer> fromValidated = Validated.<String, Integer>valid(1).toEi
 
 // Option → Either  (Some(v) → Right(v), None → Left(leftIfNone))
 Either<String, Integer> fromOption = Option.some(42).toEither("value absent");
+
+// The factories on Either compute the left value only when it is needed
+Either<String, Integer> lazyLeft = Either.fromOption(option, () -> describeMissing());
+Either<String, Integer> fromOptional = Either.fromOptional(optional, () -> "value absent");
+
+// Try → Either, mapping the exception to the left value
+Either<String, Integer> mapped = Either.fromTry(Try.of(() -> Integer.parseInt("x")), Throwable::getMessage);
 ```

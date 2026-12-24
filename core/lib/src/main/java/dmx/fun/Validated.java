@@ -9,6 +9,7 @@ import java.util.function.BiFunction;
 import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collector;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -147,6 +148,19 @@ public sealed interface Validated<E, A> extends Bicontainer<A, E> permits Valida
         };
     }
 
+    /**
+     * Returns the success value if present, or {@code null} otherwise.
+     *
+     * <p>Declared here, and not only in the package-private parent interface, so that libraries
+     * that look up getters by reflection find a public method.
+     *
+     * @return the success value, or {@code null} if this is {@code Invalid}
+     */
+    @Override
+    default @Nullable A getOrNull() {
+        return Bicontainer.super.getOrNull();
+    }
+
     // ---------- Transformations ----------
 
     /**
@@ -276,6 +290,74 @@ public sealed interface Validated<E, A> extends Bicontainer<A, E> permits Valida
             action.accept(error);
         }
         return this;
+    }
+
+    // ---------- Recovery and fallback ----------
+
+    /**
+     * Turns an {@link Invalid} into a {@link Valid} by applying {@code rescue} to the error.
+     * A {@link Valid} is returned unchanged.
+     *
+     * @param rescue maps the error to a value; must not be {@code null} and must not return
+     *               {@code null}
+     * @return this instance if valid, otherwise a {@code Valid} with the recovered value
+     * @throws NullPointerException if {@code rescue} is {@code null} or returns {@code null}
+     */
+    default Validated<E, A> recover(Function<? super E, ? extends A> rescue) {
+        Objects.requireNonNull(rescue, "rescue");
+        return switch (this) {
+            case Valid<E, A> _ -> this;
+            case Invalid<E, A> inv -> Validated.valid(
+                Objects.requireNonNull(rescue.apply(inv.error()), "rescue returned null"));
+        };
+    }
+
+    /**
+     * Replaces an {@link Invalid} with the result of applying {@code rescue} to the error, which
+     * may be invalid again. A {@link Valid} is returned unchanged.
+     *
+     * <p>The original error is not accumulated: when {@code rescue} returns an {@code Invalid},
+     * only its error remains.
+     *
+     * @param rescue maps the error to a new {@code Validated}; must not be {@code null} and must
+     *               not return {@code null}
+     * @return this instance if valid, otherwise the result of {@code rescue}
+     * @throws NullPointerException if {@code rescue} is {@code null} or returns {@code null}
+     */
+    default Validated<E, A> recoverWith(Function<? super E, Validated<E, A>> rescue) {
+        Objects.requireNonNull(rescue, "rescue");
+        return switch (this) {
+            case Valid<E, A> _ -> this;
+            case Invalid<E, A> inv -> Objects.requireNonNull(rescue.apply(inv.error()), "rescue returned null");
+        };
+    }
+
+    /**
+     * Returns this instance if {@link Valid}, otherwise {@code alternative}. The errors of both
+     * are not accumulated; use {@link #combine} for that.
+     *
+     * @param alternative the fallback; must not be {@code null}
+     * @return this instance if valid, otherwise {@code alternative}
+     * @throws NullPointerException if {@code alternative} is {@code null}
+     */
+    default Validated<E, A> orElse(Validated<E, A> alternative) {
+        Objects.requireNonNull(alternative, "alternative");
+        return isValid() ? this : alternative;
+    }
+
+    /**
+     * Returns this instance if {@link Valid}, otherwise the result of {@code alternative}, which
+     * is called only in that case.
+     *
+     * @param alternative supplies the fallback; must not be {@code null} and must not return
+     *                    {@code null}
+     * @return this instance if valid, otherwise the supplied {@code Validated}
+     * @throws NullPointerException if {@code alternative} is {@code null}, or is called and
+     *                              returns {@code null}
+     */
+    default Validated<E, A> orElse(Supplier<Validated<E, A>> alternative) {
+        Objects.requireNonNull(alternative, "alternative");
+        return isValid() ? this : Objects.requireNonNull(alternative.get(), "alternative returned null");
     }
 
     // ---------- Interop ----------

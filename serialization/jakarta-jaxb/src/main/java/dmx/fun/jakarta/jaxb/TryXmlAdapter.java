@@ -20,6 +20,9 @@ import org.jspecify.annotations.Nullable;
  * <field><error>boom</error></field>
  * }</pre>
  *
+ * <p>A failure whose cause has no message is written with the cause's simple class name
+ * (for example {@code <error>NullPointerException</error>}), as {@link TryJsonbAdapter} does.
+ *
  * <p>Usage:
  * <pre>{@code
  * @XmlJavaTypeAdapter(TryXmlAdapter.class)
@@ -72,7 +75,8 @@ public final class TryXmlAdapter extends XmlAdapter<TryXmlAdapter.TryElement, Tr
         if (v.isSuccess()) {
             element.value = String.valueOf(v.get());
         } else {
-            element.error = v.getCause().getMessage();
+            var message = v.getCause().getMessage();
+            element.error = message != null ? message : v.getCause().getClass().getSimpleName();
         }
         return element;
     }

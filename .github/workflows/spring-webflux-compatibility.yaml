@@ -1,15 +1,24 @@
 # Verifies that the fun-spring-webflux module remains compatible with multiple Spring
 # Framework versions. spring-webflux is declared compileOnly so users bring their own
-# version; this matrix catches regressions against older (but still supported) lines
+# version; this matrix catches regressions against the other supported lines
 # before they reach main.
 #
 # To run a specific version locally:
-#   ./gradlew :frameworks:spring-webflux:test -PspringVersion=6.1.14
+#   ./gradlew :frameworks:spring-webflux:test -PspringVersion=6.2.19
 name: Spring WebFlux compatibility
 
 on:
   pull_request:
     # Read-only token: this job only checks out and runs tests, never writes.
+    paths:
+      - 'frameworks/spring-webflux/**'
+      - 'reactor/**'
+      - 'gradle/libs.versions.toml'
+      - '.github/workflows/spring-webflux-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
     paths:
       - 'frameworks/spring-webflux/**'
       - 'reactor/**'
@@ -31,8 +40,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Covers all actively supported Spring Framework minor release lines.
-        spring-version: ['6.0.23', '6.1.21', '6.2.9', '7.0.10']
+        # Every Spring Framework line that supports Java 25, which dmx-fun requires, at its latest
+        # patch. Keep the list equal to the one in spring-compatibility.yaml.
+        spring-version: ['6.2.19', '7.0.12', '7.1.1']
     name: Spring WebFlux ${{ matrix.spring-version }}
     steps:
       - uses: actions/checkout@v6.0.2

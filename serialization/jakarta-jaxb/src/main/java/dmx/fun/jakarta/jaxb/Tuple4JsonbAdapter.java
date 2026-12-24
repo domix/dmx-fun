@@ -12,13 +12,14 @@ import org.jspecify.annotations.NullMarked;
  * <p>JSON shape: {@code {"_1": a, "_2": b, "_3": c, "_4": d}}
  */
 @NullMarked
-public final class Tuple4JsonbAdapter implements JsonbAdapter<Tuple4<?, ?, ?, ?>, Map<String, Object>> {
+@SuppressWarnings("rawtypes")
+public final class Tuple4JsonbAdapter implements JsonbAdapter<Tuple4, Map<String, Object>> {
 
     /** Creates a new instance. */
     public Tuple4JsonbAdapter() {}
 
     @Override
-    public Map<String, Object> adaptToJson(Tuple4<?, ?, ?, ?> obj) throws Exception {
+    public Map<String, Object> adaptToJson(Tuple4 obj) throws Exception {
         var map = new LinkedHashMap<String, Object>();
         map.put("_1", obj._1());
         map.put("_2", obj._2());
@@ -28,7 +29,7 @@ public final class Tuple4JsonbAdapter implements JsonbAdapter<Tuple4<?, ?, ?, ?>
     }
 
     @Override
-    public Tuple4<?, ?, ?, ?> adaptFromJson(Map<String, Object> obj) throws Exception {
+    public Tuple4 adaptFromJson(Map<String, Object> obj) throws Exception {
         return Tuple4.of(obj.get("_1"), obj.get("_2"), obj.get("_3"), obj.get("_4"));
     }
 }

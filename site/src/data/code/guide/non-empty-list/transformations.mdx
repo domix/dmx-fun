@@ -9,6 +9,14 @@ NonEmptyList<String> nel = NonEmptyList.of("a", List.of("b", "c"));
 NonEmptyList<String> upper = nel.map(String::toUpperCase);
 // ["A", "B", "C"]
 
+// flatMap — map each element to a NonEmptyList and concatenate; never empty
+NonEmptyList<String> doubled = nel.flatMap(s -> NonEmptyList.of(s, List.of(s + s)));
+// ["a", "aa", "b", "bb", "c", "cc"]
+
+// filter — Some with the matching elements, or None when nothing matches
+Option<NonEmptyList<String>> notA = nel.filter(s -> !s.equals("a")); // Some(["b", "c"])
+Option<NonEmptyList<String>> none = nel.filter(String::isBlank);     // None
+
 // append — add an element at the end
 NonEmptyList<String> appended = nel.append("d");
 // ["a", "b", "c", "d"]

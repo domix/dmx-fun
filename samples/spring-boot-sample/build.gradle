@@ -10,7 +10,7 @@ javadoc.enabled = false
 jacocoTestReport.enabled = false
 
 // Spring Boot version: overridable for the CI compatibility matrix.
-//   ./gradlew :spring-boot-sample:test -PspringBootVersion=3.3.13
+//   ./gradlew :samples:spring-boot-sample:test -PspringBootVersion=3.5.16
 def sbVersion = findProperty('springBootVersion') ?: libs.versions.springBoot.get()
 
 dependencies {

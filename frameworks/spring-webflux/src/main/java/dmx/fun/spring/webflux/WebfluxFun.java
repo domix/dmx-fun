@@ -1,5 +1,6 @@
 package dmx.fun.spring.webflux;
 
+import dmx.fun.Either;
 import dmx.fun.NonEmptyList;
 import dmx.fun.Option;
 import dmx.fun.Result;
@@ -17,16 +18,18 @@ import reactor.core.publisher.Mono;
 
 /**
  * Maps dmx-fun outcomes to Spring WebFlux {@link ServerResponse} for functional endpoints,
- * so a handler can return {@code Result}, {@code Try}, {@code Option}, or {@code Validated}
- * without re-implementing status/body conventions per service.
+ * so a handler can return {@code Result}, {@code Try}, {@code Option}, {@code Validated}, or
+ * {@code Either} without re-implementing status/body conventions per service.
  *
  * <h2>Default HTTP mapping</h2>
  * <ul>
  *   <li>{@code Result.Ok(v)} / {@code Try.Success(v)} / {@code Option.Some(v)} /
- *       {@code Validated.Valid(v)} → {@code 200 OK} with {@code v} as the body</li>
+ *       {@code Validated.Valid(v)} / {@code Either.Right(v)} → {@code 200 OK} with {@code v} as the body</li>
  *   <li>{@code Option.None} → {@code 404 Not Found}</li>
  *   <li>{@code Validated.Invalid(errors)} → {@code 400 Bad Request} with the accumulated
  *       errors (as a {@code List}) as the body</li>
+ *   <li>{@code Either.Left(v)} → {@code 422} with {@code v} as the body, as Spring MVC
+ *       controllers do with {@code fun-spring-boot}</li>
  *   <li>{@code Result.Err(e)} → mapped by the supplied {@link ErrorHttpMapper}</li>
  *   <li>{@code Try.Failure(t)} → mapped by the supplied {@link ThrowableHttpMapper}</li>
  *   <li>an <strong>empty</strong> source {@code Mono} (it completes without emitting an
@@ -204,6 +207,64 @@ public final class WebfluxFun {
     }
 
     /**
+     * Maps a {@code Mono<Either<L, R>>} to a response: {@code Right} → {@code 200} with the right
+     * value, {@code Left} → {@code 422} with the left value, empty → {@code 404}.
+     *
+     * @param source the upstream either
+     * @param <L>    the left type
+     * @param <R>    the right type
+     * @return the HTTP response
+     */
+    public static <L, R> Mono<ServerResponse> fromEither(Mono<Either<L, R>> source) {
+        return fromEither(source, WebfluxFun::unprocessableBody);
+    }
+
+    /**
+     * Maps a {@code Mono<Either<L, R>>} to a response with full control over the left branch:
+     * {@code Right} → {@code 200} with the right value, {@code Left} → {@code leftMapper},
+     * empty → {@code 404}. {@code Either} is neutral, so {@code leftMapper} may also render a
+     * success, for example {@code 202 Accepted}.
+     *
+     * @param source     the upstream either
+     * @param leftMapper renders a {@code Left} value as a response
+     * @param <L>        the left type
+     * @param <R>        the right type
+     * @return the HTTP response
+     */
+    public static <L, R> Mono<ServerResponse> fromEither(
+        Mono<Either<L, R>> source,
+        ErrorHttpMapper<L> leftMapper
+    ) {
+        return fromEither(source, WebfluxFun::okBody, leftMapper);
+    }
+
+    /**
+     * Maps a {@code Mono<Either<L, R>>} to a response with full control over both branches:
+     * {@code Right} → {@code rightMapper}, {@code Left} → {@code leftMapper}, empty →
+     * {@code 404}.
+     *
+     * @param source      the upstream either
+     * @param rightMapper renders a {@code Right} value as a response
+     * @param leftMapper  renders a {@code Left} value as a response
+     * @param <L>         the left type
+     * @param <R>         the right type
+     * @return the HTTP response
+     */
+    public static <L, R> Mono<ServerResponse> fromEither(
+        Mono<Either<L, R>> source,
+        SuccessHttpMapper<R> rightMapper,
+        ErrorHttpMapper<L> leftMapper
+    ) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(rightMapper, "rightMapper");
+        Objects.requireNonNull(leftMapper, "leftMapper");
+        return source.flatMap(either -> switch (either) {
+            case Either.Right<L, R> right -> rightMapper.apply(right.value());
+            case Either.Left<L, R> left -> leftMapper.apply(left.value());
+        }).switchIfEmpty(notFound());
+    }
+
+    /**
      * Aggregates a {@code Flux<Result<V, E>>} into a single response by sequencing it
      * fail-fast (via {@code fun-reactor}'s {@code ReactorFlux.sequence}): all {@code Ok} →
      * {@code 200} with the list of values, the first {@code Err} → {@code errorMapper}.
@@ -312,6 +373,11 @@ public final class WebfluxFun {
 
     private static Mono<ServerResponse> okBody(Object value) {
         return ServerResponse.ok().bodyValue(value);
+    }
+
+    private static Mono<ServerResponse> unprocessableBody(Object value) {
+        // By number: the HttpStatus constant has a different name in Spring 6.2 and 7.
+        return ServerResponse.status(422).bodyValue(value);
     }
 
     private static Mono<ServerResponse> notFound() {

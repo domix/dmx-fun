@@ -30,7 +30,7 @@ majors. A peer that keeps its packages and the APIs this library uses across
 majors stays in a single module, verified by its compatibility matrix. Spring
 Framework 6/7 and Spring Boot 3/4 are in that category today: `fun-spring`,
 `fun-spring-webflux` and `fun-spring-boot` are one jar each, tested from
-Spring 6.0 to 7.0 and from Boot 3.3 to 4.1. This ADR applies only once one jar
+Spring 6.2 to 7.1 and from Boot 3.5 to 4.2. This ADR applies only once one jar
 can no longer compile against both lines, as happened with Jackson 2/3.
 
 **Naming.** Every line carries the peer's major version in the artifact, the

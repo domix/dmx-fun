@@ -7,6 +7,151 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠ Breaking changes
+
+- **`HttpError` has a new case, `DeserializationFailure`** (#615) in `fun-http`. When the deserializer
+  passed to `DmxHttpClient.send` throws or returns `null`, the error is now `DeserializationFailure`
+  instead of `NetworkFailure`, so a retry on network failures no longer repeats a request whose body
+  cannot be read. Migration: add the case to every exhaustive `switch` over `HttpError`, and check
+  code that expects `NetworkFailure` for these errors. A fatal failure in the deserializer, such as
+  an `InterruptedException`, is now rethrown.
+
+### Added
+
+- **`LazyAssert` in `fun-assertj`** (#621). `isEvaluated` and `isNotEvaluated` check a `Lazy` without
+  evaluating it; `hasValue`, `hasValueSatisfying` and `failsWith` evaluate it if needed.
+- **JSON-B and JAXB adapters for `NonEmptySet` and `NonEmptyMap`** (#620) in `fun-jakarta-jaxb`.
+  In JSON, a set is an array and a map an object, as in the Jackson modules. In XML, a set has
+  `<item>` children and a map `<entry>` children. The head goes first, and empty input or a `null`
+  inside it fails.
+- **`TxValidated` and `@TransactionalValidated` in `fun-quarkus`** (#619). The transaction commits on
+  `Valid` and rolls back on `Invalid` or an exception, as in `fun-spring`. A method that returns
+  `Validated` in a class annotated with `@TransactionalResult` or `@TransactionalTry` now also rolls
+  back on `Invalid`; before, it committed.
+- **The same combinator names across `Option`, `Result`, `Try` and `Validated`** (#625).
+  `Result` and `Try` have `zipWith`, `map2` and `map3`. `Try` has `peek` and `peekError`, which do
+  the same as `onSuccess` and `onFailure`. `Validated` has `recover`, `recoverWith` and `orElse`.
+- **Spring MVC controllers can return `Either`** (#616). With `fun-spring-boot`, a `Right` responds
+  200 and a `Left` responds 422, each with the unwrapped value as the body.
+  `dmx.fun.mvc.either-handler.left-status` sets another status for `Left`. Before, an application
+  with the Jackson module responded 200 with `{"right": ...}` or `{"left": ...}`;
+  `dmx.fun.mvc.either-handler.enabled=false` keeps that.
+- **`WebfluxFun.fromEither` and `WebfluxEntity.fromEither`** (#617) map an `Either` with the same
+  convention as Spring MVC: `Right` responds 200, `Left` responds 422, and an empty `Mono` responds
+  404. Overloads take a mapper for the `Left`, and in `WebfluxFun` also one for the `Right`.
+- **`Either` conversions in `ReactorFun`** (#618). `toMono(either, leftMapper)` turns a `Left` into
+  an error signal, and `toMonoEither` turns an error signal or an empty `Mono` into a `Left`.
+  `toEither` is the blocking variant.
+- **`Lazy`: `zip`, `zipWith` and `sequence`** (#624) combine independent lazy values into one.
+  Nothing is evaluated until the result is, and evaluation stops at the first supplier that throws.
+- **`NonEmptyList`: `flatMap`, `filter` and `sequenceOption`** (#622). `flatMap` concatenates the
+  mapped lists and never gives an empty one. `filter` returns an `Option`, as in `NonEmptySet`.
+  `sequenceOption` is the name `NonEmptySet` and `NonEmptyMap` already use; `sequence` stays as an
+  alias.
+- **`Either`: `sequence`, `traverse`, `zip` and conversions in** (#623). `Either.sequence` and
+  `Either.traverse` turn an `Iterable` or a `Stream` into an `Either<L, List<R>>`, stopping at the
+  first `Left`. `zip` combines two right values into a `Tuple2`. `fromOptional`, `fromOption`,
+  `fromResult` and `fromTry` build an `Either` from the other types; the first two take a
+  `Supplier`, so the left value is computed only when it is needed.
+- **`NonFatal.restoreInterruptIfPresent(Throwable)`** (#651) sets the current thread's interrupt
+  flag when the throwable, or one in its cause chain, is an `InterruptedException`. It is for code
+  that wraps a checked exception in an unchecked one, and it never rethrows. `Lazy` and
+  `fun-resilience4j` now use it instead of their own copies; they behave as before.
+
+### Changed
+
+- **Supported Spring lines are now those that support Java 25** (#657), the version dmx-fun
+  requires: Spring Framework 6.2, 7.0 and 7.1, and Spring Boot 3.5, 4.0, 4.1 and 4.2. Spring
+  Framework 6.0 and 6.1 and Spring Boot 3.3 and 3.4 are no longer tested or supported. Spring
+  Framework 7.1 and Spring Boot 4.0 and 4.2 are new in the compatibility matrices, and each Spring
+  Boot version is now tested with the Spring Framework version it manages.
+
+### Fixed
+
+- **`fun-observation`, `fun-tracing`: fatal throwables are rethrown, not captured** (#696), as #614
+  did in `fun-micrometer`. `DmxObservation`, `DmxObserved`, `DmxTracing` and `DmxTraced` used to
+  return an `OutOfMemoryError` or an `InterruptedException` as a `Failure`, and an interruption also
+  lost the thread's interrupt flag. The failure is still recorded first. Code that inspected a
+  `Failure` for these throwables will now see them propagate.
+- **JSON-B adapters registered with `DmxFunJsonbAdapters.all()` are applied** (#687) to values
+  written on their own, in a list or inside another dmx-fun value. Yasson ignored them: an `Option`
+  was written with its internal properties, and a `Result` failed. The adapters now implement
+  `JsonbAdapter` for the raw types, such as `Option` instead of `Option<?>`. A field such as
+  `Option<String>` still needs `@JsonbTypeAdapter`, as the guide now explains.
+- **`Lazy.get()` restores the interrupt flag on every call** (#624). A `Lazy` built from one that
+  failed with an `InterruptedException`, for example with `map`, `flatMap` or `fromFuture`, set the
+  flag only on the first call. It is now also set when the supplier throws a `RuntimeException`
+  caused by an `InterruptedException`.
+- **`fun-spring`, `fun-quarkus`: the transaction interceptors no longer hide an interruption**
+  (#651). When a method annotated with `@TransactionalResult`, `@TransactionalTry` or, in Spring,
+  `@TransactionalValidated` throws an `InterruptedException`, or a checked exception caused by
+  one, the thread's interrupt flag is now set when the call returns. It is set after the rollback,
+  so the rollback does not run on an interrupted thread. The exception thrown does not change: a
+  `RuntimeException` that wraps the original.
+- **`fun-spring-boot`: the auto-configurations load on the module path** (#664). In a modular
+  application, the transactional aspect, Spring MVC and WebFlux auto-configurations failed at
+  startup with an `InaccessibleObjectException`, because the module did not open their packages to
+  Spring. The `--add-opens dmx.fun.spring.boot/...=spring.core` arguments are no longer needed.
+  Nothing changes on the classpath.
+
+## [0.3.1] - 2026-12-15
+
+A maintenance release about fatal errors and interruptions at the integration borders. The
+adapters that capture a failure as a `Try` now let the JVM's fatal conditions through, an
+interrupted call is no longer retried, and the thread's interrupt flag survives every wrap. Two
+of these are behaviour changes; read "Changed" before upgrading.
+
+### Changed
+
+- **`fun-resilience4j`, `fun-micrometer`: fatal throwables are rethrown, not captured** (#614,
+  #633). `executeTry` / `executeResult` on `DmxRetry`, `DmxCircuitBreaker`, `DmxBulkhead` and
+  `DmxRateLimiter`, and `DmxMicrometer.recordTry` / `recordResult`, used to return a fatal
+  throwable as a `Failure`. They now go through `NonFatal.rethrowIfFatal`: a
+  `VirtualMachineError` or `LinkageError` propagates as is, and an `InterruptedException`
+  surfaces as a `CompletionException` (the original failure is its cause) with the interrupt
+  flag restored. `recordTry` records the `failure` outcome, the duration and the exception
+  counter before rethrowing; if the exception classifier itself throws, the counter is skipped
+  and the fatal throwable still propagates. Code that inspected a `Failure` for these throwables
+  will now see them propagate.
+- **`DmxRetry` stops retrying when a call is interrupted** (#650, #653). Resilience4J treats an
+  `InterruptedException` as a failed attempt, so the supplier ran again and the policy slept
+  between attempts. An interruption thrown by the supplier, directly, through its cause chain or
+  as a suppressed exception, now ends the retry on that attempt. The policy publishes no retry
+  or error event for it.
+- **Resilience4J 2.0.x is no longer supported; 2.1.0 is the minimum** (#653). When a thread is
+  interrupted while a retry policy waits between attempts, 2.0.x reports a
+  `NullPointerException` and clears the interrupt flag. The compatibility matrix now covers
+  2.1.0 to 2.4.0.
+
+### Added
+
+- **`fun-jakarta-jaxb`: `NonEmptyListXmlAdapter`** (#578, #648). A `NonEmptyList` field marshals
+  to one repeated `<item>` child per element, head first. It is registered in
+  `DmxFunXmlAdapters.all()`, which now returns five adapters. An element without `<item>`
+  children is rejected; with the default `Unmarshaller` that leaves the field `null`, and a
+  `ValidationEventHandler` that returns `false` turns it into an `UnmarshalException`.
+
+### Fixed
+
+- **Interrupt flag on unwrap** (#539, #633). `Lazy.get()` and the `executeResultTyped` methods of
+  the Resilience4J adapters restore the thread's interrupt flag before wrapping a checked
+  exception that is, or was caused by, an `InterruptedException`. The exceptions they throw are
+  unchanged.
+- **`TryXmlAdapter`** writes the cause's simple class name when a failure has no message, as
+  `TryJsonbAdapter` does. Such a failure used to marshal to an empty element and come back as
+  "Missing both `<value>` and `<error>`" (#641).
+
+### Documentation
+
+- **`Try.toResult(errorMapper)`** documents, and tests pin, that an exception thrown by the mapper
+  propagates to the caller, which makes the mapper a valid place to call
+  `NonFatal.rethrowIfFatal` (#536, #637).
+- **`Resource` and `ReactorFun`** document where to apply `rethrowFatal()`, since neither has a
+  rethrow point of its own (#539, #633).
+- **Site** — blog `og:url` includes the base path and dates render in UTC (#543, #635); each page
+  emits one set of Open Graph and Twitter tags (#636, #652); Gradle commands across the guides
+  use the current project paths (#655, #658).
+
 ## [0.3.0] - 2026-11-21
 
 Two Jackson lines. Spring Boot 4 and Spring Framework 7 default to Jackson 3, so dmx-fun now
@@ -743,7 +888,8 @@ Initial development: `Result`, `Try`, `Option`, and `Tuple2` types; interoperabi
 between all four types; monadic laws test suite (Spock); Java 24 toolchain; Maven
 Central publication setup.
 
-[Unreleased]: https://github.com/domix/dmx-fun/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/domix/dmx-fun/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/domix/dmx-fun/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/domix/dmx-fun/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/domix/dmx-fun/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/domix/dmx-fun/compare/v0.0.15...v0.1.0

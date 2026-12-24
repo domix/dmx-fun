@@ -85,7 +85,8 @@ public final class DmxTraced {
      *
      * @param <V>      the value type returned on success
      * @param supplier the operation to execute; must not be {@code null}
-     * @return {@code Success(value)} on success, {@code Failure(cause)} on any exception
+     * @return {@code Success(value)} on success, {@code Failure(cause)} on any non-fatal
+     *         exception; a fatal one is rethrown
      * @throws IllegalStateException if {@link #tracer} was not set
      */
     public <V> Try<V> traceTry(CheckedSupplier<V> supplier) {
@@ -98,7 +99,8 @@ public final class DmxTraced {
      *
      * @param <V>      the value type returned on success
      * @param supplier the operation to execute; must not be {@code null}
-     * @return {@code Ok(value)} on success, {@code Err(cause)} on any exception
+     * @return {@code Ok(value)} on success, {@code Err(cause)} on any non-fatal
+     *         exception; a fatal one is rethrown
      * @throws IllegalStateException if {@link #tracer} was not set
      */
     public <V> Result<V, Throwable> traceResult(CheckedSupplier<V> supplier) {

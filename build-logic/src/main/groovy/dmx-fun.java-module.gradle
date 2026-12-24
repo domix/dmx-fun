@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
     id 'dmx-fun.java-base'
     id 'com.github.ben-manes.versions'
@@ -100,6 +102,8 @@ afterEvaluate {
 //       moduleName   = 'dmx.fun.spring'       // JPMS module name (required)
 //       extraModules = ['java.sql']            // added to --add-modules
 //       extraReads   = ['java.sql']            // generates --add-reads moduleName=X
+//       runtimeReads = ['org.assertj.core']    // same, only for the test JVM (not compileTestJava)
+//       classpathOnly = ['org.testcontainers'] // groups kept off the test JVM's module path
 //       extraOpens   = ['ALL-UNNAMED',         // plain string → --add-opens moduleName/moduleName=target
 //                       'spring.core',         //   (opens the module's root package to that target)
 //                       'dmx.fun.x=spring.tx'] // 'pkg=target' form → --add-opens moduleName/pkg=target
@@ -112,6 +116,8 @@ class JpmsTestExtension {
     String       moduleName   = null
     List<String> extraModules = []
     List<String> extraReads   = []
+    List<String> runtimeReads = []
+    List<String> classpathOnly = []
     List<String> extraOpens   = []
 }
 
@@ -144,35 +150,82 @@ tasks.named('compileTestJava') {
     jpmsTestCfg.extraReads.each { r -> options.compilerArgs += ['--add-reads', "${mod}=${r}"] }
 }
 
-tasks.named('test') {
-    def mod = jpmsTestCfg.moduleName
-    if (!mod) return
+// The test JVM arguments go through a CommandLineArgumentProvider, which is evaluated when the
+// task runs. dmx-fun.java-base realizes the test task before the module's build file has
+// declared jpmsTest { }, so reading the extension while configuring the task would see
+// moduleName = null and leave the tests on the classpath.
+abstract class JpmsTestArguments implements CommandLineArgumentProvider {
+    @Input @Optional abstract Property<String> getModuleName()
+    @Input abstract ListProperty<String> getExtraModules()
+    @Input abstract ListProperty<String> getExtraReads()
+    @Input abstract ListProperty<String> getExtraOpens()
+    @Classpath abstract ConfigurableFileCollection getModulePath()
+    @Classpath abstract ConfigurableFileCollection getPatch()
 
-    def allModules      = ([mod] + jpmsTestCfg.extraModules).join(',')
-    def mainOut         = project.sourceSets.main.output.classesDirs
-    def runtimeDeps     = project.configurations.runtimeClasspath  // includes runtimeOnly deps
-    def testClassesDirs = project.sourceSets.test.output.classesDirs.asPath
-    def modulePath      = (mainOut + runtimeDeps).asPath
+    @Override
+    Iterable<String> asArguments() {
+        def mod = moduleName.getOrNull()
+        if (!mod) return []
 
-    jvmArgs '--module-path',  modulePath
-    jvmArgs '--add-modules',  allModules
-    jvmArgs '--patch-module', "${mod}=${testClassesDirs}"
-    jvmArgs '--add-reads',    "${mod}=ALL-UNNAMED"
-    jpmsTestCfg.extraReads.each { r -> jvmArgs '--add-reads', "${mod}=${r}" }
-    jpmsTestCfg.extraOpens.each { o ->
-        // 'pkg=target' form: opens the named package (within mod) to the target module.
-        // Plain string: opens the module's root package (same name as the module) to the target.
-        if (o.contains('=')) {
-            def parts = o.split('=', 2)
-            if (parts[0].isEmpty() || parts[1].isEmpty()) {
-                throw new GradleException(
-                    "jpmsTest.extraOpens entry '${o}' is malformed — " +
-                    "expected 'package=target' with non-empty package and target"
-                )
+        def args = [
+            '--module-path',  modulePath.asPath,
+            '--add-modules',  ([mod] + extraModules.get()).join(','),
+            '--patch-module', "${mod}=${patch.asPath}".toString(),
+            '--add-reads',    "${mod}=ALL-UNNAMED".toString()
+        ]
+        extraReads.get().each { r -> args += ['--add-reads', "${mod}=${r}".toString()] }
+
+        // JUnit runs in the unnamed module and instantiates package-private test classes.
+        testPackages().each { pkg -> args += ['--add-opens', "${mod}/${pkg}=ALL-UNNAMED".toString()] }
+
+        extraOpens.get().each { o ->
+            // 'pkg=target' form: opens the named package (within mod) to the target module.
+            // Plain string: opens the module's root package (same name as the module) to the target.
+            if (o.contains('=')) {
+                def parts = o.split('=', 2)
+                if (parts[0].isEmpty() || parts[1].isEmpty()) {
+                    throw new GradleException(
+                        "jpmsTest.extraOpens entry '${o}' is malformed — " +
+                        "expected 'package=target' with non-empty package and target"
+                    )
+                }
+                args += ['--add-opens', "${mod}/${parts[0]}=${parts[1]}".toString()]
+            } else {
+                args += ['--add-opens', "${mod}/${mod}=${o}".toString()]
             }
-            jvmArgs '--add-opens', "${mod}/${parts[0]}=${parts[1]}"
-        } else {
-            jvmArgs '--add-opens', "${mod}/${mod}=${o}"
         }
+        return args
     }
+
+    private Set<String> testPackages() {
+        def packages = new TreeSet<String>()
+        patch.asFileTree.visit { f ->
+            if (!f.directory && f.name.endsWith('.class') && f.relativePath.parent.segments.length > 0) {
+                packages << f.relativePath.parent.segments.join('.')
+            }
+        }
+        return packages
+    }
+}
+
+def jpmsTestArgs = objects.newInstance(JpmsTestArguments)
+jpmsTestArgs.moduleName.set(provider { jpmsTestCfg.moduleName })
+jpmsTestArgs.extraModules.set(provider { jpmsTestCfg.extraModules })
+jpmsTestArgs.extraReads.set(provider { jpmsTestCfg.extraReads + jpmsTestCfg.runtimeReads })
+jpmsTestArgs.extraOpens.set(provider { jpmsTestCfg.extraOpens })
+// testRuntimeClasspath, not runtimeClasspath: peer dependencies are compileOnly, and the CI
+// matrices select the version under test through testImplementation.
+jpmsTestArgs.modulePath.from(
+    sourceSets.main.output.classesDirs,
+    configurations.testRuntimeClasspath.incoming.artifactView {
+        componentFilter { id ->
+            !(id instanceof ModuleComponentIdentifier && id.group in jpmsTestCfg.classpathOnly)
+        }
+    }.files
+)
+// Resources are patched in because a named module only looks up resources inside itself.
+jpmsTestArgs.patch.from(sourceSets.test.output, sourceSets.main.output.resourcesDir)
+
+tasks.named('test') {
+    jvmArgumentProviders.add(jpmsTestArgs)
 }

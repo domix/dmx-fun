@@ -1,5 +1,6 @@
 package dmx.fun.spring.webflux;
 
+import dmx.fun.Either;
 import dmx.fun.NonEmptyList;
 import dmx.fun.Option;
 import dmx.fun.Result;
@@ -118,6 +119,39 @@ class WebfluxEntityTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
+    // ── fromEither ─────────────────────────────────────────────────────────────
+
+    @Test
+    void fromEither_right_is200WithBody() {
+        ResponseEntity<?> response =
+            WebfluxEntity.fromEither(Mono.just(Either.<Integer, String>right("x"))).block();
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo("x");
+    }
+
+    @Test
+    void fromEither_left_is422WithBody() {
+        ResponseEntity<?> response =
+            WebfluxEntity.fromEither(Mono.just(Either.<Integer, String>left(3))).block();
+        assertThat(response.getStatusCode().value()).isEqualTo(422);
+        assertThat(response.getBody()).isEqualTo(3);
+    }
+
+    @Test
+    void fromEither_left_usesLeftMapper() {
+        ResponseEntity<?> response = WebfluxEntity.fromEither(
+            Mono.just(Either.<Integer, String>left(3)), n -> ResponseEntity.accepted().body(n)).block();
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(response.getBody()).isEqualTo(3);
+    }
+
+    @Test
+    void fromEither_empty_is404() {
+        ResponseEntity<?> response =
+            WebfluxEntity.fromEither(Mono.<Either<Integer, String>>empty()).block();
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
     // ── null-guards ────────────────────────────────────────────────────────────
 
     @Test
@@ -128,5 +162,8 @@ class WebfluxEntityTest {
         assertThatNullPointerException().isThrownBy(
             () -> WebfluxEntity.fromTry(Mono.empty(), null));
         assertThatNullPointerException().isThrownBy(() -> WebfluxEntity.fromValidated(null));
+        assertThatNullPointerException().isThrownBy(() -> WebfluxEntity.fromEither(null));
+        assertThatNullPointerException().isThrownBy(
+            () -> WebfluxEntity.fromEither(Mono.empty(), null));
     }
 }

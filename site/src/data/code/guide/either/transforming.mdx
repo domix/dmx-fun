@@ -26,6 +26,10 @@ Either<String, Integer> recovered =
             ? Either.right(0)
             : Either.left("permanent failure"));
 
+// zip — combines two right values; the first Left wins
+Either<String, Tuple2<Integer, String>> pair =
+    Either.<String, Integer>right(1).zip(Either.right("a")); // Right(Tuple2(1, "a"))
+
 // swap — flips Left ↔ Right
 Either<Integer, String> swapped = Either.<String, Integer>left("hello").swap();
 // → Right("hello")

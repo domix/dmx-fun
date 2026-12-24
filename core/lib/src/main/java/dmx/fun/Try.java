@@ -7,6 +7,7 @@ import java.util.stream.Collector;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -372,6 +373,38 @@ public sealed interface Try<Value> permits Try.Success, Try.Failure {
                 }
             }
         };
+    }
+
+    /**
+     * Executes {@code action} with the value if this is a {@link Success}, and returns this
+     * instance unchanged. This is the name the other types use for the same operation; it does
+     * the same as {@link #onSuccess(Consumer)}.
+     *
+     * <p>An exception thrown by {@code action} is not captured: it reaches the caller.
+     *
+     * @param action a consumer of the value; must not be {@code null}
+     * @return this instance
+     * @throws NullPointerException if {@code action} is {@code null}
+     */
+    default Try<Value> peek(Consumer<? super Value> action) {
+        Objects.requireNonNull(action, "action");
+        return onSuccess(action);
+    }
+
+    /**
+     * Executes {@code action} with the cause if this is a {@link Failure}, and returns this
+     * instance unchanged. This is the name the other types use for the same operation; it does
+     * the same as {@link #onFailure(Consumer)}.
+     *
+     * <p>An exception thrown by {@code action} is not captured: it reaches the caller.
+     *
+     * @param action a consumer of the cause; must not be {@code null}
+     * @return this instance
+     * @throws NullPointerException if {@code action} is {@code null}
+     */
+    default Try<Value> peekError(Consumer<? super Throwable> action) {
+        Objects.requireNonNull(action, "action");
+        return onFailure(action);
     }
 
     /**
@@ -817,10 +850,28 @@ public sealed interface Try<Value> permits Try.Success, Try.Failure {
      *     .toResult(e -> "load failed: " + e.getMessage());
      * }</pre>
      *
+     * <p><strong>A throwing {@code errorMapper} propagates.</strong> {@code toResult} is an exit
+     * point, not a pipeline stage: unlike {@link #map}, {@link #mapFailure} and the
+     * {@code recover} family, it does not capture what its function throws. If
+     * {@code errorMapper} throws, the exception or error reaches the caller as-is and no
+     * {@code Result} is produced. This makes the mapper a valid place to let fatal conditions
+     * escape while mapping everything else to a domain error:
+     * <pre>{@code
+     * Result<Config, ConfigError> r = Try.of(this::loadConfig)
+     *     .toResult(e -> {
+     *         NonFatal.rethrowIfFatal(e);
+     *         return ConfigError.unreadable(e);
+     *     });
+     * }</pre>
+     * {@link #rethrowFatal()} placed before {@code toResult} achieves the same without a
+     * block lambda. On {@code Success} the mapper is not invoked.
+     *
      * @param <E>         the error type of the resulting {@code Result}
-     * @param errorMapper a function that maps the failure cause to the error value; must not return {@code null}
+     * @param errorMapper a function that maps the failure cause to the error value; must not return {@code null};
+     *                    anything it throws propagates to the caller
      * @return {@code Ok(value)} on success, or {@code Err(errorMapper.apply(cause))} on failure
      * @throws NullPointerException if {@code errorMapper} is {@code null} or returns {@code null}
+     * @see NonFatal#rethrowIfFatal(Throwable)
      */
     default <E> Result<Value, E> toResult(Function<? super Throwable, ? extends E> errorMapper) {
         Objects.requireNonNull(errorMapper, "errorMapper");
@@ -1414,6 +1465,91 @@ public sealed interface Try<Value> permits Try.Success, Try.Failure {
             return Try.failure(t);
         }
         return Try.success(result);
+    }
+
+    // ---------- zipWith / map2 / map3 ----------
+
+    /**
+     * Combines the value of this {@code Try} with the value of {@code other}.
+     * Fail-fast: returns the first {@code Failure} encountered, this {@code Try} before
+     * {@code other}.
+     *
+     * @param <B>      value type of {@code other}
+     * @param <R>      result value type
+     * @param other    the {@code Try} to combine with; must not be {@code null}
+     * @param combiner function applied to both values; must not be {@code null};
+     *                 an exception it throws becomes a {@code Failure}
+     * @return {@code Success(combiner(value, b))} if both are {@code Success}, otherwise the first
+     *         {@code Failure}
+     * @throws NullPointerException if {@code other} or {@code combiner} is {@code null}
+     */
+    default <B, R> Try<R> zipWith(
+            Try<? extends B> other,
+            BiFunction<? super Value, ? super B, ? extends R> combiner) {
+        Objects.requireNonNull(other, "other");
+        Objects.requireNonNull(combiner, "combiner");
+        return map2(this, other, combiner);
+    }
+
+    /**
+     * Combines two {@code Try} values using a {@link BiFunction}.
+     * Fail-fast: returns the first {@code Failure} encountered.
+     *
+     * @param <V1>     value type of the first try
+     * @param <V2>     value type of the second try
+     * @param <R>      result value type
+     * @param t1       first try; must not be {@code null}
+     * @param t2       second try; must not be {@code null}
+     * @param combiner function applied to both values; must not be {@code null};
+     *                 an exception it throws becomes a {@code Failure}
+     * @return {@code Success(combiner(v1, v2))} if both are {@code Success}, otherwise the first
+     *         {@code Failure}
+     * @throws NullPointerException if any argument is {@code null}
+     */
+    static <V1, V2, R> Try<R> map2(
+            Try<? extends V1> t1,
+            Try<? extends V2> t2,
+            BiFunction<? super V1, ? super V2, ? extends R> combiner) {
+        Objects.requireNonNull(t1, "t1");
+        Objects.requireNonNull(t2, "t2");
+        Objects.requireNonNull(combiner, "combiner");
+        return switch (t1) {
+            case Failure<? extends V1> f -> Try.failure(f.cause());
+            case Success<? extends V1> s1 -> switch (t2) {
+                case Failure<? extends V2> f -> Try.failure(f.cause());
+                case Success<? extends V2> s2 -> {
+                    try {
+                        yield Try.success(combiner.apply(s1.value(), s2.value()));
+                    } catch (Throwable t) {
+                        yield Try.failure(t);
+                    }
+                }
+            };
+        };
+    }
+
+    /**
+     * Alias for {@link #zipWith3}, with the name that {@link Option#map3} uses.
+     *
+     * @param <V1>     value type of the first try
+     * @param <V2>     value type of the second try
+     * @param <V3>     value type of the third try
+     * @param <R>      result value type
+     * @param t1       first try; must not be {@code null}
+     * @param t2       second try; must not be {@code null}
+     * @param t3       third try; must not be {@code null}
+     * @param combiner function applied to the three values; must not be {@code null};
+     *                 an exception it throws becomes a {@code Failure}
+     * @return {@code Success(combiner(v1, v2, v3))} if all three are {@code Success}, otherwise the
+     *         first {@code Failure}
+     * @throws NullPointerException if any argument is {@code null}
+     */
+    static <V1, V2, V3, R> Try<R> map3(
+            Try<? extends V1> t1,
+            Try<? extends V2> t2,
+            Try<? extends V3> t3,
+            TriFunction<? super V1, ? super V2, ? super V3, ? extends R> combiner) {
+        return zipWith3(t1, t2, t3, combiner);
     }
 
     // ---------- zip4 ----------

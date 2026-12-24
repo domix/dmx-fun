@@ -13,11 +13,20 @@ on:
     paths:
       - 'core/assertj/**'
       - '.github/workflows/assertj-compatibility.yaml'
+  # Also on main, with the same paths: setup-gradle only saves its cache on the
+  # default branch, so this run is what caches each matrix version for pull requests.
+  push:
+    branches: [ "main" ]
+    paths:
+      - 'core/assertj/**'
+      - '.github/workflows/assertj-compatibility.yaml'
 
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      # A network failure in one version must not cancel the others.
+      fail-fast: false
       matrix:
         # Covers the most recent minor release lines still in wide use.
         # Update this list when a new minor is released or an old one is EOL.

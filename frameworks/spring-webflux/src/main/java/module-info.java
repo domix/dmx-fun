@@ -1,8 +1,8 @@
 /**
  * Spring WebFlux adapter for dmx-fun.
  *
- * <p>Maps {@link dmx.fun.Option}, {@link dmx.fun.Result}, {@link dmx.fun.Try}, and
- * {@link dmx.fun.Validated} to Spring WebFlux
+ * <p>Maps {@link dmx.fun.Option}, {@link dmx.fun.Result}, {@link dmx.fun.Try},
+ * {@link dmx.fun.Validated}, and {@link dmx.fun.Either} to Spring WebFlux
  * {@code org.springframework.web.reactive.function.server.ServerResponse} for
  * functional endpoints, with documented, overridable HTTP mapping conventions.
  */
