@@ -5,15 +5,17 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
-import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.core.importer.Location;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.module.ModuleDescriptor;
+import java.net.URI;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,9 +29,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Conventions of the dmx-fun modules that the compiler does not enforce. */
 class ArchitectureTest {
 
-    private static final JavaClasses PRODUCTION_CLASSES = new ClassFileImporter()
-        .withImportOption(new ImportOption.DoNotIncludeTests())
-        .importPackages("dmx.fun");
+    /** The dmx-fun modules on the class path, by the location of their classes. */
+    private static final Map<Location, ModuleDescriptor> MODULES = findModules();
+
+    // Imported by location: importing by package would miss a class in the wrong package.
+    private static final JavaClasses PRODUCTION_CLASSES =
+        new ClassFileImporter().importLocations(MODULES.keySet());
 
     /** Fields that keep a value computed on demand. Everything else is set once, on construction. */
     private static final Set<String> MEMOIZED_FIELDS = Set.of(
@@ -84,10 +89,10 @@ class ArchitectureTest {
     }
 
     @Test
-    void publicTypes_areInAnExportedPackage() throws IOException {
+    void publicTypes_areInAPackageTheirModuleExports() {
         classes()
             .that().arePublic()
-            .should().resideInAnyPackage(exportedPackages().toArray(String[]::new))
+            .should(resideInAPackageTheirModuleExports())
             .because("a public type that is not exported cannot be used")
             .check(PRODUCTION_CLASSES);
     }
@@ -122,21 +127,47 @@ class ArchitectureTest {
 
     // ── helpers ───────────────────────────────────────────────────────────────
 
-    /** Reads every {@code module-info.class} of dmx-fun on the class path. */
-    private static Set<String> exportedPackages() throws IOException {
-        var packages = new TreeSet<String>();
-        var descriptors = ArchitectureTest.class.getClassLoader().getResources("module-info.class");
-        while (descriptors.hasMoreElements()) {
-            try (var in = descriptors.nextElement().openStream()) {
-                var module = ModuleDescriptor.read(in);
-                if (module.name().startsWith("dmx.fun")) {
-                    packages.addAll(module.exports().stream()
-                        .map(ModuleDescriptor.Exports::source)
-                        .collect(Collectors.toSet()));
+    private static Map<Location, ModuleDescriptor> findModules() {
+        var modules = new HashMap<Location, ModuleDescriptor>();
+        try {
+            var files = ArchitectureTest.class.getClassLoader().getResources("module-info.class");
+            while (files.hasMoreElements()) {
+                var file = files.nextElement();
+                try (var in = file.openStream()) {
+                    var module = ModuleDescriptor.read(in);
+                    if (module.name().equals("dmx.fun") || module.name().startsWith("dmx.fun.")) {
+                        var root = file.toString().replaceFirst("module-info\\.class$", "");
+                        modules.put(Location.of(URI.create(root)), module);
+                    }
                 }
             }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        return packages;
+        return modules;
+    }
+
+    private static ModuleDescriptor moduleOf(JavaClass type) {
+        var source = type.getSource().orElseThrow().getUri().toString();
+        return MODULES.entrySet().stream()
+            .filter(module -> source.startsWith(module.getKey().asURI().toString()))
+            .findFirst()
+            .orElseThrow()
+            .getValue();
+    }
+
+    private static ArchCondition<JavaClass> resideInAPackageTheirModuleExports() {
+        return new ArchCondition<>("reside in a package their module exports") {
+            @Override
+            public void check(JavaClass type, ConditionEvents events) {
+                var module = moduleOf(type);
+                var exported = module.exports().stream()
+                    .anyMatch(export -> export.source().equals(type.getPackageName()));
+                events.add(new SimpleConditionEvent(type, exported, "%s is in package %s, which module %s %s".formatted(
+                    type.getDescription(), type.getPackageName(), module.name(),
+                    exported ? "exports" : "does not export")));
+            }
+        };
     }
 
     // ArchUnit does not model sealed types, so these two ask the loaded class. Only dmx-fun
@@ -157,7 +188,7 @@ class ArchitectureTest {
         return DescribedPredicate.describe(
             "are variants of a sealed interface",
             type -> type.getRawInterfaces().stream()
-                .filter(parent -> parent.getPackageName().startsWith("dmx.fun"))
+                .filter(parent -> PRODUCTION_CLASSES.contain(parent.getName()))
                 .anyMatch(parent -> parent.reflect().isSealed()));
     }
 
