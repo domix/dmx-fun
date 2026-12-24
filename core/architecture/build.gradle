@@ -1,0 +1,14 @@
+// ── Architecture rules ────────────────────────────────────────────────────────
+// Test-only project, not published. One set of rules checks the compiled classes of every
+// module in the registry of the root build.gradle, so no module needs its own copy.
+plugins {
+    id 'dmx-fun.java-base'
+}
+
+javadoc.enabled = false
+jacocoTestReport.enabled = false
+
+dependencies {
+    rootProject.ext.publishedModules.each { testImplementation project(it) }
+    testImplementation libs.archunit
+}

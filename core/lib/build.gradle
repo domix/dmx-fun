@@ -9,9 +9,6 @@ dependencies {
     // JSpecify null-safety annotations (@NullMarked, @Nullable) are part of the
     // public API contract — callers need them on their compile classpath.
     api libs.jspecify
-
-    // Architecture rules (ArchitectureTest).
-    testImplementation libs.archunit
 }
 
 // java.net.http is used in tests that exercise Try/Result with HttpClient.
