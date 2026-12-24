@@ -41,10 +41,7 @@ class ArchitectureTest {
     /** Methods that may capture a fatal throwable. */
     private static final Set<String> CAPTURES_WITHOUT_NON_FATAL = Set.of(
         // Never returns the failure: it rethrows it, and its caller handles the interruption.
-        "dmx.fun.spring.DmxTransactionalAspect.proceed",
-        // Known gap: these return a fatal failure as an ordinary one.
-        "dmx.fun.observation.DmxObservation.observeTry",
-        "dmx.fun.tracing.DmxTracing.traceTry"
+        "dmx.fun.spring.DmxTransactionalAspect.proceed"
     );
 
     // ── every module ──────────────────────────────────────────────────────────

@@ -68,6 +68,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`fun-observation`, `fun-tracing`: fatal throwables are rethrown, not captured** (#696), as #614
+  did in `fun-micrometer`. `DmxObservation`, `DmxObserved`, `DmxTracing` and `DmxTraced` used to
+  return an `OutOfMemoryError` or an `InterruptedException` as a `Failure`, and an interruption also
+  lost the thread's interrupt flag. The failure is still recorded first. Code that inspected a
+  `Failure` for these throwables will now see them propagate.
 - **JSON-B adapters registered with `DmxFunJsonbAdapters.all()` are applied** (#687) to values
   written on their own, in a list or inside another dmx-fun value. Yasson ignored them: an `Option`
   was written with its internal properties, and a `Result` failed. The adapters now implement
