@@ -11,6 +11,8 @@ import {Content as DmxTraced}         from '../code/guide/tracing/dmx-traced.mdx
 import {Content as RealWorld}         from '../code/guide/tracing/real-world-example.mdx';
 import {Content as SpringBootAuto}    from '../code/guide/tracing/spring-boot-auto.mdx';
 
+export const base = import.meta.env.BASE_URL;
+
 The `fun-tracing` module instruments `Try` and `Result` executions with distributed tracing
 spans automatically, opening a named child span for each call and recording outcome signals
 without requiring manual `Span.start()` / `Span.end()` management at call sites. It is an
@@ -38,6 +40,11 @@ For every instrumented call, the following signals are written to the active spa
 | Span marked as error | Supplier threw — recorded via `span.error(cause)` |
 
 The span is always ended before the method returns, even when the supplier throws.
+
+A **fatal** failure, such as an `OutOfMemoryError` or an `InterruptedException`, is not
+returned as a `Failure`. It is recorded, the span is ended, and then it is rethrown; an
+interruption arrives as a `CompletionException` with the thread's interrupt flag set. See
+<a href={`${base}guide/try#fatal-failures--rethrowfatal`}>Fatal failures</a>.
 
 ## Span naming convention
 

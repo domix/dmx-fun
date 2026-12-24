@@ -1,6 +1,7 @@
 package dmx.fun.tracing;
 
 import dmx.fun.CheckedSupplier;
+import dmx.fun.NonFatal;
 import dmx.fun.Result;
 import dmx.fun.Try;
 import io.micrometer.tracing.Tracer;
@@ -108,10 +109,21 @@ public final class DmxTracing {
      * returned by {@code exceptionClassifier.apply(cause)}) and marked as error on failure.
      * The span is always ended before this method returns.
      *
+     * <p>Fatal throwables are never captured: if the supplier fails with one — per
+     * {@link NonFatal}, including one reachable through the cause chain or suppressed
+     * exceptions — the failure is recorded and the span ended first, and then it is
+     * rethrown via {@link NonFatal#rethrowIfFatal(Throwable)}. A fatal {@link Error} propagates
+     * as is. An {@link InterruptedException} surfaces as a
+     * {@link java.util.concurrent.CompletionException} that carries the original failure as its
+     * cause, with the thread's interrupt flag restored. The fatal throwable still propagates if
+     * recording itself throws — from the {@code exceptionClassifier}, for instance — and it takes
+     * precedence over that exception.
+     *
      * @param <V>      the value type returned on success
      * @param name     the span name; must not be {@code null}
      * @param supplier the operation to execute; must not be {@code null}
-     * @return {@code Success(value)} on success, {@code Failure(cause)} on any exception
+     * @return {@code Success(value)} on success, {@code Failure(cause)} on any non-fatal
+     *         exception
      */
     public <V> Try<V> traceTry(String name, CheckedSupplier<V> supplier) {
         Objects.requireNonNull(name, "name");
@@ -122,28 +134,40 @@ public final class DmxTracing {
             .name(name)
             .start();
 
-        try (var _ = tracer.withSpan(span)) {
-            return Try.of(supplier)
-                .onSuccess(_ -> span.tag("outcome", "success"))
-                .onFailure(cause -> {
-                    span.tag("outcome", "failure");
-                    span.tag("exception", exceptionClassifier.apply(cause));
-                    span.error(cause);
-                });
+        Try<V> result = null;
+        try {
+            try (var _ = tracer.withSpan(span)) {
+                result = Try.of(supplier);
+                result
+                    .onSuccess(_ -> span.tag("outcome", "success"))
+                    .onFailure(cause -> {
+                        span.tag("outcome", "failure");
+                        span.tag("exception", exceptionClassifier.apply(cause));
+                        span.error(cause);
+                    });
+            } finally {
+                span.end();
+            }
         } finally {
-            span.end();
+            // Last, so a fatal failure is recorded and the span ends before the interrupt flag is
+            // set. In a finally so it still wins if recording throws. Null if withSpan failed.
+            if (result != null) {
+                result.rethrowFatal();
+            }
         }
+        return result;
     }
 
     /**
      * Executes {@code supplier} inside a new span named {@code name}.
      *
-     * <p>Equivalent to {@link #traceTry} converted to a {@link Result}.
+     * <p>Equivalent to {@link #traceTry} converted to a {@link Result}: fatal throwables are
+     * rethrown rather than returned as {@code Err}.
      *
      * @param <V>      the value type returned on success
      * @param name     the span name; must not be {@code null}
      * @param supplier the operation to execute; must not be {@code null}
-     * @return {@code Ok(value)} on success, {@code Err(cause)} on any exception
+     * @return {@code Ok(value)} on success, {@code Err(cause)} on any non-fatal exception
      */
     public <V> Result<V, Throwable> traceResult(String name, CheckedSupplier<V> supplier) {
         return traceTry(name, supplier).toResult();

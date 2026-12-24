@@ -1,8 +1,12 @@
 package dmx.fun.observation;
 
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.tck.TestObservationRegistry;
 import io.micrometer.observation.tck.TestObservationRegistryAssert;
 import java.io.IOException;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -202,6 +206,100 @@ class DmxObservationTest {
             .that()
             .hasLowCardinalityKeyValue("outcome", "success")
             .hasBeenStopped();
+    }
+
+    // ── fatal throwables ───────────────────────────────────────────────────────
+
+    @Test
+    void observeTry_fatalError_isRethrownAfterRecordingIt() {
+        var overflow = new StackOverflowError("deep");
+
+        assertThatThrownBy(() -> dmx.observeTry("op", () -> { throw overflow; }))
+            .isSameAs(overflow);
+
+        TestObservationRegistryAssert
+            .assertThat(registry)
+            .hasObservationWithNameEqualTo("op")
+            .that()
+            .hasLowCardinalityKeyValue("outcome", "failure")
+            .hasLowCardinalityKeyValue("exception", "StackOverflowError")
+            .hasError()
+            .hasBeenStopped();
+    }
+
+    @Test
+    void observeTry_interruptedException_isRethrownWithInterruptFlagSet() {
+        var interruption = new InterruptedException("stop");
+        try {
+            assertThatThrownBy(() -> dmx.observeTry("op", () -> { throw interruption; }))
+                .isInstanceOf(CompletionException.class)
+                .hasCause(interruption);
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted(); // do not leak the flag into other tests
+        }
+    }
+
+    @Test
+    void observeTry_interruptedException_setsInterruptFlagAfterTheHandlersRun() {
+        var interruptedOnStop = new AtomicBoolean();
+        registry.observationConfig().observationHandler(new ObservationHandler<>() {
+            @Override
+            public void onStop(Observation.Context context) {
+                interruptedOnStop.set(Thread.currentThread().isInterrupted());
+            }
+
+            @Override
+            public boolean supportsContext(Observation.Context context) {
+                return true;
+            }
+        });
+        try {
+            assertThatThrownBy(() -> dmx.observeTry("op", () -> { throw new InterruptedException("stop"); }))
+                .isInstanceOf(CompletionException.class);
+            assertThat(interruptedOnStop).isFalse();
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    void observeTry_nonFatalError_staysFailure() {
+        var failed = new AssertionError("not fatal");
+        var result = dmx.observeTry("op", () -> { throw failed; });
+
+        assertThat(result).failsWith(AssertionError.class);
+        assertThat(result.getCause()).isSameAs(failed);
+    }
+
+    @Test
+    void observeTry_fatalError_isRethrownEvenWhenClassifierThrows() {
+        var failing = DmxObservation.of(registry, _ -> {
+            throw new IllegalStateException("classifier failed");
+        });
+        var overflow = new StackOverflowError("deep");
+
+        assertThatThrownBy(() -> failing.observeTry("op", () -> { throw overflow; }))
+            .isSameAs(overflow);
+    }
+
+    @Test
+    void observeTry_nonFatalFailure_classifierExceptionPropagates() {
+        var failing = DmxObservation.of(registry, _ -> {
+            throw new IllegalStateException("classifier failed");
+        });
+
+        assertThatThrownBy(() -> failing.observeTry("op", () -> { throw new IOException("boom"); }))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("classifier failed");
+    }
+
+    @Test
+    void observeResult_fatalError_isRethrown() {
+        var overflow = new StackOverflowError("deep");
+
+        assertThatThrownBy(() -> dmx.observeResult("op", () -> { throw overflow; }))
+            .isSameAs(overflow);
     }
 
     // ── multiple calls ─────────────────────────────────────────────────────────

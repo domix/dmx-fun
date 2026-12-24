@@ -1,6 +1,7 @@
 package dmx.fun.observation;
 
 import dmx.fun.CheckedSupplier;
+import dmx.fun.NonFatal;
 import dmx.fun.Result;
 import dmx.fun.Try;
 import io.micrometer.observation.Observation;
@@ -122,10 +123,21 @@ public final class DmxObservation {
      * returned by {@code exceptionClassifier.apply(cause)}) and marked as error on failure.
      * The observation is always stopped before this method returns.
      *
+     * <p>Fatal throwables are never captured: if the supplier fails with one — per
+     * {@link NonFatal}, including one reachable through the cause chain or suppressed
+     * exceptions — the failure is recorded and the observation stopped first, and then it is
+     * rethrown via {@link NonFatal#rethrowIfFatal(Throwable)}. A fatal {@link Error} propagates
+     * as is. An {@link InterruptedException} surfaces as a
+     * {@link java.util.concurrent.CompletionException} that carries the original failure as its
+     * cause, with the thread's interrupt flag restored. The fatal throwable still propagates if
+     * recording itself throws — from the {@code exceptionClassifier}, for instance — and it takes
+     * precedence over that exception.
+     *
      * @param <V>      the value type returned on success
      * @param name     the observation name; must not be {@code null}
      * @param supplier the operation to execute; must not be {@code null}
-     * @return {@code Success(value)} on success, {@code Failure(cause)} on any exception
+     * @return {@code Success(value)} on success, {@code Failure(cause)} on any non-fatal
+     *         exception
      */
     public <V> Try<V> observeTry(String name, CheckedSupplier<V> supplier) {
         Objects.requireNonNull(name, "name");
@@ -135,18 +147,26 @@ public final class DmxObservation {
             .createNotStarted(name, registry)
             .start();
 
-        Try<V> result;
-
-        try (var _ = observation.openScope()) {
-            result = Try.of(supplier)
-                .onSuccess(_ -> observation.lowCardinalityKeyValue(OUTCOME_KEY, OUTCOME_SUCCESS))
-                .onFailure(cause -> {
-                    observation.lowCardinalityKeyValue(OUTCOME_KEY, OUTCOME_FAILURE);
-                    observation.lowCardinalityKeyValue(EXCEPTION_KEY, exceptionClassifier.apply(cause));
-                    observation.error(cause);
-                });
+        Try<V> result = null;
+        try {
+            try (var _ = observation.openScope()) {
+                result = Try.of(supplier);
+                result
+                    .onSuccess(_ -> observation.lowCardinalityKeyValue(OUTCOME_KEY, OUTCOME_SUCCESS))
+                    .onFailure(cause -> {
+                        observation.lowCardinalityKeyValue(OUTCOME_KEY, OUTCOME_FAILURE);
+                        observation.lowCardinalityKeyValue(EXCEPTION_KEY, exceptionClassifier.apply(cause));
+                        observation.error(cause);
+                    });
+            } finally {
+                observation.stop();
+            }
         } finally {
-            observation.stop();
+            // Last, so a fatal failure is recorded and the handlers run before the interrupt flag
+            // is set. In a finally so it still wins if recording throws. Null if openScope failed.
+            if (result != null) {
+                result.rethrowFatal();
+            }
         }
         return result;
     }
@@ -154,12 +174,13 @@ public final class DmxObservation {
     /**
      * Executes {@code supplier} inside a new {@link Observation} named {@code name}.
      *
-     * <p>Equivalent to {@link #observeTry} converted to a {@link Result}.
+     * <p>Equivalent to {@link #observeTry} converted to a {@link Result}: fatal throwables are
+     * rethrown rather than returned as {@code Err}.
      *
      * @param <V>      the value type returned on success
      * @param name     the observation name; must not be {@code null}
      * @param supplier the operation to execute; must not be {@code null}
-     * @return {@code Ok(value)} on success, {@code Err(cause)} on any exception
+     * @return {@code Ok(value)} on success, {@code Err(cause)} on any non-fatal exception
      */
     public <V> Result<V, Throwable> observeResult(String name, CheckedSupplier<V> supplier) {
         return observeTry(name, supplier)

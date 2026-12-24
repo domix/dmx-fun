@@ -3,6 +3,7 @@ package dmx.fun.tracing;
 import io.micrometer.tracing.test.simple.SimpleSpan;
 import io.micrometer.tracing.test.simple.SimpleTracer;
 import java.io.IOException;
+import java.util.concurrent.CompletionException;
 import org.junit.jupiter.api.Test;
 
 import static dmx.fun.assertj.DmxFunAssertions.assertThat;
@@ -201,6 +202,74 @@ class DmxTracingTest {
 
         assertThat(finishedSpan().getTags())
             .containsEntry("outcome", "success");
+    }
+
+    // ── fatal throwables ───────────────────────────────────────────────────────
+
+    @Test
+    void traceTry_fatalError_isRethrownAfterRecordingIt() {
+        var overflow = new StackOverflowError("deep");
+
+        assertThatThrownBy(() -> dmx.traceTry("op", () -> { throw overflow; }))
+            .isSameAs(overflow);
+
+        assertThat(finishedSpan().getTags())
+            .containsEntry("outcome", "failure")
+            .containsEntry("exception", "StackOverflowError");
+        assertThat(finishedSpan().getError()).isSameAs(overflow);
+        assertThat(finishedSpan().getEndTimestamp()).isNotNull();
+    }
+
+    @Test
+    void traceTry_interruptedException_isRethrownWithInterruptFlagSet() {
+        var interruption = new InterruptedException("stop");
+        try {
+            assertThatThrownBy(() -> dmx.traceTry("op", () -> { throw interruption; }))
+                .isInstanceOf(CompletionException.class)
+                .hasCause(interruption);
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted(); // do not leak the flag into other tests
+        }
+    }
+
+    @Test
+    void traceTry_nonFatalError_staysFailure() {
+        var failed = new AssertionError("not fatal");
+        var result = dmx.traceTry("op", () -> { throw failed; });
+
+        assertThat(result).failsWith(AssertionError.class);
+        assertThat(result.getCause()).isSameAs(failed);
+    }
+
+    @Test
+    void traceTry_fatalError_isRethrownEvenWhenClassifierThrows() {
+        var failing = DmxTracing.of(tracer, _ -> {
+            throw new IllegalStateException("classifier failed");
+        });
+        var overflow = new StackOverflowError("deep");
+
+        assertThatThrownBy(() -> failing.traceTry("op", () -> { throw overflow; }))
+            .isSameAs(overflow);
+    }
+
+    @Test
+    void traceTry_nonFatalFailure_classifierExceptionPropagates() {
+        var failing = DmxTracing.of(tracer, _ -> {
+            throw new IllegalStateException("classifier failed");
+        });
+
+        assertThatThrownBy(() -> failing.traceTry("op", () -> { throw new IOException("boom"); }))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("classifier failed");
+    }
+
+    @Test
+    void traceResult_fatalError_isRethrown() {
+        var overflow = new StackOverflowError("deep");
+
+        assertThatThrownBy(() -> dmx.traceResult("op", () -> { throw overflow; }))
+            .isSameAs(overflow);
     }
 
     // ── multiple calls ─────────────────────────────────────────────────────────
