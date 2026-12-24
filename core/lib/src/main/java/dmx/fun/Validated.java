@@ -148,6 +148,19 @@ public sealed interface Validated<E, A> extends Bicontainer<A, E> permits Valida
         };
     }
 
+    /**
+     * Returns the success value if present, or {@code null} otherwise.
+     *
+     * <p>Declared here, and not only in the package-private parent interface, so that libraries
+     * that look up getters by reflection find a public method.
+     *
+     * @return the success value, or {@code null} if this is {@code Invalid}
+     */
+    @Override
+    default @Nullable A getOrNull() {
+        return Bicontainer.super.getOrNull();
+    }
+
     // ---------- Transformations ----------
 
     /**

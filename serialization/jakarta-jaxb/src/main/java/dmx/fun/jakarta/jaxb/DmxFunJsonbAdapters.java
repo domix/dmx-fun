@@ -6,12 +6,21 @@ import org.jspecify.annotations.NullMarked;
 /**
  * Registry of all dmx-fun Jakarta JSON-B adapters.
  *
- * <p>Pass {@link #all()} to {@code JsonbConfig.withAdapters()} to register
- * JSON-B support for every dmx-fun type in one step:
+ * <p>Pass {@link #all()} to {@code JsonbConfig.withAdapters()} to support dmx-fun values that
+ * are written on their own, in a list or inside another dmx-fun value:
  *
  * <pre>{@code
  * Jsonb jsonb = JsonbBuilder.create(new JsonbConfig()
  *     .withAdapters(DmxFunJsonbAdapters.all()));
+ * }</pre>
+ *
+ * <p>That is not enough for a field, because JSON-B implementations such as Yasson do not apply
+ * a registered adapter to a parameterized type such as {@code Option<String>}. Name the adapter
+ * on the field, which works with or without registration:
+ *
+ * <pre>{@code
+ * @JsonbTypeAdapter(OptionJsonbAdapter.class)
+ * public Option<String> nickname;
  * }</pre>
  *
  * <p>Included adapters and their JSON shapes:

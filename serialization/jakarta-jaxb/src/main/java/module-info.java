@@ -2,7 +2,13 @@
  * Jakarta JSON Binding (JSON-B) and Jakarta XML Binding (JAXB) adapters for all
  * dmx-fun types.
  *
- * <p>Register JSON-B adapters in one step via {@link dmx.fun.jakarta.jaxb.DmxFunJsonbAdapters}:
+ * <p>Apply JSON-B adapters to fields via {@code @JsonbTypeAdapter}:
+ * <pre>{@code
+ * @JsonbTypeAdapter(OptionJsonbAdapter.class)
+ * public Option<String> nickname;
+ * }</pre>
+ *
+ * <p>For values outside a field, register them in one step via {@link dmx.fun.jakarta.jaxb.DmxFunJsonbAdapters}:
  * <pre>{@code
  * Jsonb jsonb = JsonbBuilder.create(new JsonbConfig()
  *     .withAdapters(DmxFunJsonbAdapters.all()));

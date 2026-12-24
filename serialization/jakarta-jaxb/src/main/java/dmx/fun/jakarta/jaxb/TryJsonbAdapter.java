@@ -16,13 +16,14 @@ import org.jspecify.annotations.NullMarked;
  * </ul>
  */
 @NullMarked
-public final class TryJsonbAdapter implements JsonbAdapter<Try<?>, Map<String, Object>> {
+@SuppressWarnings("rawtypes")
+public final class TryJsonbAdapter implements JsonbAdapter<Try, Map<String, Object>> {
 
     /** Creates a new instance. */
     public TryJsonbAdapter() {}
 
     @Override
-    public Map<String, Object> adaptToJson(Try<?> obj) throws Exception {
+    public Map<String, Object> adaptToJson(Try obj) throws Exception {
         var map = new LinkedHashMap<String, Object>();
         if (obj.isSuccess()) {
             map.put("value", obj.get());
@@ -34,7 +35,7 @@ public final class TryJsonbAdapter implements JsonbAdapter<Try<?>, Map<String, O
     }
 
     @Override
-    public Try<?> adaptFromJson(Map<String, Object> obj) throws Exception {
+    public Try adaptFromJson(Map<String, Object> obj) throws Exception {
         if (obj == null) {
             throw new IllegalArgumentException("Malformed Try JSON: payload must not be null");
         }

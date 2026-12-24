@@ -61,12 +61,34 @@ runtimeOnly    'com.sun.xml.bind:jaxb-impl:4.0.9'
 
 ## JSON-B adapters
 
-Register all adapters at once via `DmxFunJsonbAdapters.all()`:
+How you apply an adapter depends on where the value is.
+
+**In a field**, name the adapter with `@JsonbTypeAdapter`:
+
+```java
+public class Account {
+
+    @JsonbTypeAdapter(OptionJsonbAdapter.class)
+    public Option<String> nickname;
+
+    @JsonbTypeAdapter(NonEmptySetJsonbAdapter.class)
+    public NonEmptySet<String> roles;
+
+    @JsonbTypeAdapter(NonEmptyMapJsonbAdapter.class)
+    public NonEmptyMap<String, String> labels;
+}
+```
+
+**On its own, in a list, or inside another dmx-fun value**, register all the adapters at once
+with `DmxFunJsonbAdapters.all()`:
 
 ```java
 Jsonb jsonb = JsonbBuilder.create(new JsonbConfig()
     .withAdapters(DmxFunJsonbAdapters.all()));
 ```
+
+Registering them is not enough for the fields: Yasson does not apply a registered adapter to
+a parameterized type such as `Option<String>`. You can do both.
 
 ### JSON shapes
 
@@ -88,24 +110,11 @@ An empty array or object, or a `null` inside it, fails with an
 `IllegalArgumentException` for `NonEmptySet` and `NonEmptyMap`. Map keys are written
 with `String.valueOf` and read back as strings.
 
-For a field of a parameterized type, name the adapter on the field. Yasson does not
-apply an adapter registered with `withAdapters` to it:
-
-```java
-public class Account {
-
-    @JsonbTypeAdapter(NonEmptySetJsonbAdapter.class)
-    public NonEmptySet<String> roles;
-
-    @JsonbTypeAdapter(NonEmptyMapJsonbAdapter.class)
-    public NonEmptyMap<String, String> labels;
-}
-```
-
-The adapters do not know the type that the field declares. Elements and values are read as
+The adapters do not know the type that the field declares. Contained values are read as
 generic JSON values: `String`, `Boolean`, `BigDecimal`, `Map`, or `List`. A field declared as
 `NonEmptySet<Integer>` would hold `BigDecimal` values and fail when you use one as an
-`Integer`. Declare one of those types and convert with `map` or `mapValues`.
+`Integer`. Declare one of those types and convert the values with `map`, or `mapValues`
+in a `NonEmptyMap`.
 
 ### Example
 

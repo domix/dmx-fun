@@ -16,7 +16,8 @@ import org.jspecify.annotations.NullMarked;
  * </ul>
  */
 @NullMarked
-public final class ResultJsonbAdapter implements JsonbAdapter<Result<?, ?>, Map<String, Object>> {
+@SuppressWarnings("rawtypes")
+public final class ResultJsonbAdapter implements JsonbAdapter<Result, Map<String, Object>> {
 
     /**
      * Creates a new instance.
@@ -25,7 +26,7 @@ public final class ResultJsonbAdapter implements JsonbAdapter<Result<?, ?>, Map<
     }
 
     @Override
-    public Map<String, Object> adaptToJson(Result<?, ?> obj) throws Exception {
+    public Map<String, Object> adaptToJson(Result obj) throws Exception {
         var map = new LinkedHashMap<String, Object>();
 
         obj.peek(value -> map.put("ok", value))
@@ -35,7 +36,7 @@ public final class ResultJsonbAdapter implements JsonbAdapter<Result<?, ?>, Map<
     }
 
     @Override
-    public Result<?, ?> adaptFromJson(Map<String, Object> obj) throws Exception {
+    public Result adaptFromJson(Map<String, Object> obj) throws Exception {
         if (obj.size() != 1) {
             throw new IllegalArgumentException("Malformed Result JSON: expected exactly one key ('ok' or 'err'), got: " + obj.keySet());
         }

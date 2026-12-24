@@ -19,6 +19,7 @@ import java.util.stream.Gatherer;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 
 /**
@@ -214,6 +215,19 @@ public sealed interface Result<Value, Error> extends Bicontainer<Value, Error> p
             case Err<Value, Error> err -> err.error();
             case Ok<Value, Error> _ -> throw new NoSuchElementException("No error present.");
         };
+    }
+
+    /**
+     * Returns the success value if present, or {@code null} otherwise.
+     *
+     * <p>Declared here, and not only in the package-private parent interface, so that libraries
+     * that look up getters by reflection find a public method.
+     *
+     * @return the success value, or {@code null} if this is an {@code Err}
+     */
+    @Override
+    default @Nullable Value getOrNull() {
+        return Bicontainer.super.getOrNull();
     }
 
     /**
