@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`LazyAssert` in `fun-assertj`** (#621). `isEvaluated` and `isNotEvaluated` check a `Lazy` without
+  evaluating it; `hasValue`, `hasValueSatisfying` and `failsWith` evaluate it if needed.
 - **JSON-B and JAXB adapters for `NonEmptySet` and `NonEmptyMap`** (#620) in `fun-jakarta-jaxb`.
   In JSON, a set is an array and a map an object, as in the Jackson modules. In XML, a set has
   `<item>` children and a map `<entry>` children. The head goes first, and empty input or a `null`

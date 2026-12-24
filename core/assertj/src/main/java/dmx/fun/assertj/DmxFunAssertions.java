@@ -3,6 +3,7 @@ package dmx.fun.assertj;
 import dmx.fun.Accumulator;
 import dmx.fun.Either;
 import dmx.fun.Guard;
+import dmx.fun.Lazy;
 import dmx.fun.NonEmptyList;
 import dmx.fun.NonEmptyMap;
 import dmx.fun.NonEmptySet;
@@ -30,6 +31,7 @@ import org.jspecify.annotations.NullMarked;
  * assertThat(resource).succeedsWith("value");
  * assertThat(guard).accepts("alice").rejects("!!");
  * assertThat(accumulator).hasValue(42).accumulationContains("step1");
+ * assertThat(lazy).isNotEvaluated().hasValue(42);
  * assertThat(nonEmptyList).hasHead("a").hasSize(3);
  * assertThat(nonEmptySet).contains("a", "b");
  * assertThat(nonEmptyMap).containsEntry("key", 1);
@@ -169,6 +171,17 @@ public final class DmxFunAssertions {
      */
     public static <E, A> AccumulatorAssert<E, A> assertThat(Accumulator<E, A> actual) {
         return new AccumulatorAssert<>(actual);
+    }
+
+    /**
+     * Creates an assertion for a {@link Lazy}. Creating it does not evaluate the {@code Lazy}.
+     *
+     * @param <T>    the type of the lazily evaluated value
+     * @param actual the Lazy to assert on
+     * @return a new {@link LazyAssert}
+     */
+    public static <T> LazyAssert<T> assertThat(Lazy<T> actual) {
+        return new LazyAssert<>(actual);
     }
 
     /**
