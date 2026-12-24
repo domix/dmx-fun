@@ -586,12 +586,15 @@ public interface Guard<T> {
      * (or an overridden {@link #name()}), {@code false} for anonymous guards.
      *
      * <p>Lets observability code skip or bucket unnamed guards without comparing against the
-     * {@link #ANONYMOUS} literal.
+     * {@link #ANONYMOUS} literal. An overridden {@link #name()} that returns {@code null} or a
+     * blank string counts as unnamed.
      *
      * @return whether this guard has a non-default name
      */
     default boolean isNamed() {
-        return !ANONYMOUS.equals(name());
+        // An implementation may override name() with any value, even null if it is not null-marked.
+        @Nullable String name = name();
+        return name != null && !name.isBlank() && !ANONYMOUS.equals(name);
     }
 
     /**

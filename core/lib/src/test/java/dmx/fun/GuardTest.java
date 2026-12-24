@@ -5,6 +5,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -1007,5 +1010,29 @@ class GuardTest {
         var anonymousFailure = notBeBlank.checkToTry("  ");
         assertThat(anonymousFailure.getCause().getMessage())
             .isEqualTo("must not be blank");
+    }
+
+    /** An implementation that had its own {@code name()} before {@code Guard} declared one. */
+    private record RuleWithName(@Nullable String name) implements Guard<String> {
+        @Override
+        public Validated<NonEmptyList<String>, String> check(String value) {
+            return value.isBlank() ? Validated.invalidNel("must not be blank") : Validated.valid(value);
+        }
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "  ", Guard.ANONYMOUS})
+    void isNamed_isFalse_whenAnImplementationReturnsAnUnusableName(@Nullable String name) {
+        var guard = new RuleWithName(name);
+
+        assertThat(guard.isNamed()).isFalse();
+        assertThat(guard.withMessage("bad").check(" ").getError().toList()).containsExactly("bad");
+        assertThat(guard.withMessage("bad").name()).isEqualTo(Guard.ANONYMOUS);
+    }
+
+    @Test
+    void name_ofAnImplementation_isPreservedByDecorators() {
+        assertThat(new RuleWithName("username").withMessage("bad").name()).isEqualTo("username");
     }
 }
