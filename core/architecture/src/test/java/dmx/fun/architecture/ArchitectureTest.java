@@ -9,13 +9,14 @@ import com.tngtech.archunit.core.importer.Location;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import dmx.fun.Resource;
+import dmx.fun.Tuple2;
 import java.lang.module.ModuleDescriptor;
 import java.net.URI;
-import java.util.HashMap;
+import java.net.URL;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -128,23 +129,20 @@ class ArchitectureTest {
     // ── helpers ───────────────────────────────────────────────────────────────
 
     private static Map<Location, ModuleDescriptor> findModules() {
-        var modules = new HashMap<Location, ModuleDescriptor>();
-        try {
-            var files = ArchitectureTest.class.getClassLoader().getResources("module-info.class");
-            while (files.hasMoreElements()) {
-                var file = files.nextElement();
-                try (var in = file.openStream()) {
-                    var module = ModuleDescriptor.read(in);
-                    if (module.name().equals("dmx.fun") || module.name().startsWith("dmx.fun.")) {
-                        var root = file.toString().replaceFirst("module-info\\.class$", "");
-                        modules.put(Location.of(URI.create(root)), module);
-                    }
-                }
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        return modules;
+        return ArchitectureTest.class.getClassLoader().resources("module-info.class")
+            .map(file -> new Tuple2<>(locationOf(file), readDescriptor(file)))
+            .filter(module -> (module._2().name() + ".").startsWith("dmx.fun."))
+            .collect(Collectors.toUnmodifiableMap(Tuple2::_1, Tuple2::_2));
+    }
+
+    private static Location locationOf(URL moduleInfo) {
+        return Location.of(URI.create(moduleInfo.toString().replaceFirst("module-info\\.class$", "")));
+    }
+
+    private static ModuleDescriptor readDescriptor(URL moduleInfo) {
+        return Resource.fromAutoCloseable(moduleInfo::openStream)
+            .use(ModuleDescriptor::read)
+            .getOrThrow(IllegalStateException::new);
     }
 
     private static ModuleDescriptor moduleOf(JavaClass type) {
