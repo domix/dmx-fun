@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+Even coverage: the types that the core has are now supported where the integrations had left them
+out. `Either` works in Spring MVC, WebFlux and Reactor, `Validated` in Quarkus transactions,
+`NonEmptySet` and `NonEmptyMap` in JSON-B and JAXB, and `Lazy` in the AssertJ assertions. The four
+main types share the same combinator names. One change is breaking, and three change behaviour:
+see #615, #616, #619 and #696 below.
+
 ### ⚠ Breaking changes
 
 - **`HttpError` has a new case, `DeserializationFailure`** (#615) in `fun-http`. When the deserializer
@@ -888,7 +896,8 @@ Initial development: `Result`, `Try`, `Option`, and `Tuple2` types; interoperabi
 between all four types; monadic laws test suite (Spock); Java 24 toolchain; Maven
 Central publication setup.
 
-[Unreleased]: https://github.com/domix/dmx-fun/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/domix/dmx-fun/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/domix/dmx-fun/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/domix/dmx-fun/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/domix/dmx-fun/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/domix/dmx-fun/compare/v0.1.0...v0.2.0
