@@ -1,0 +1,25 @@
+---
+fileName: 'ConfigTest.java'
+---
+
+```java
+import static dmx.fun.assertj.DmxFunAssertions.assertThat;
+
+import org.assertj.core.api.Assertions;
+
+Lazy<String> config = Lazy.of(() -> "timeout=30");
+
+// Observe without evaluating
+assertThat(config).isNotEvaluated();
+
+// Evaluates on the first value assertion, only once
+assertThat(config)
+    .hasValue("timeout=30")
+    .isEvaluated()
+    .hasValueSatisfying(v -> Assertions.assertThat(v).startsWith("timeout"));
+
+// A supplier that throws
+Lazy<String> broken = Lazy.of(() -> { throw new IllegalStateException("no config"); });
+
+assertThat(broken).failsWith(IllegalStateException.class);
+```
