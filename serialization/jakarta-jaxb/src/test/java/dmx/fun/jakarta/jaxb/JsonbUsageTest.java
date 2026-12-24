@@ -21,8 +21,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 /** Uses every adapter through a real {@link Jsonb}, in the ways the guide shows. */
@@ -111,6 +113,17 @@ class JsonbUsageTest {
     void registeredAdapters_writeValues(Object value, String json) throws Exception {
         try (var jsonb = JsonbBuilder.create(new JsonbConfig().withAdapters(DmxFunJsonbAdapters.all()))) {
             assertThat(jsonb.toJson(value)).isEqualTo(json);
+        }
+    }
+
+    // Tuples are records, so Yasson writes the same JSON without the adapters. A missing
+    // component makes the adapter fail, and its name in the stack trace shows that it was used.
+    @ParameterizedTest
+    @ValueSource(classes = {Tuple2.class, Tuple3.class, Tuple4.class})
+    void registeredAdapters_readTuples(Class<?> type) throws Exception {
+        try (var jsonb = JsonbBuilder.create(new JsonbConfig().withAdapters(DmxFunJsonbAdapters.all()))) {
+            assertThatThrownBy(() -> jsonb.fromJson("{\"_1\":\"a\"}", type))
+                .hasStackTraceContaining(type.getSimpleName() + "JsonbAdapter.adaptFromJson");
         }
     }
 
