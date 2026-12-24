@@ -56,13 +56,13 @@ class ModuleTest {
     }
 
     @Test
-    void module_requiresJSpecify() {
+    void module_requiresOnlyJavaBaseAndJSpecify() {
         Set<String> required = loadDescriptor().requires().stream()
             .map(ModuleDescriptor.Requires::name)
             .collect(Collectors.toSet());
 
-        assertTrue(required.contains("org.jspecify"),
-            "Expected 'org.jspecify' to be required, but requires were: " + required);
+        assertEquals(Set.of("java.base", "org.jspecify"), required,
+            "The core has no other dependencies");
     }
 
     @Test
