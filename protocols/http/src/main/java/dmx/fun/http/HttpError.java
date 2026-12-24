@@ -16,12 +16,14 @@ import org.jspecify.annotations.NullMarked;
  *     case HttpError.ServerError  e -> log.error("5xx {}", e.statusCode());
  *     case HttpError.Timeout      e -> log.warn("timed out", e.cause());
  *     case HttpError.NetworkFailure e -> log.error("transport failure", e.cause());
+ *     case HttpError.DeserializationFailure e -> log.error("unreadable body", e.cause());
  * }
  * }</pre>
  */
 @NullMarked
 public sealed interface HttpError
-        permits HttpError.ClientError, HttpError.ServerError, HttpError.Timeout, HttpError.NetworkFailure {
+        permits HttpError.ClientError, HttpError.ServerError, HttpError.Timeout, HttpError.NetworkFailure,
+        HttpError.DeserializationFailure {
 
     /**
      * 4xx — bad request, unauthorized, not found, etc.
@@ -47,17 +49,20 @@ public sealed interface HttpError
     record Timeout(HttpTimeoutException cause) implements HttpError {}
 
     /**
-     * Any failure that prevented a valid response from being produced. Covers two categories:
-     * <ul>
-     *   <li><strong>Transport failures</strong> — {@link java.io.IOException},
-     *       {@link InterruptedException}, or other network-level errors thrown by the
-     *       underlying {@code HttpClient} before a response is received.</li>
-     *   <li><strong>Processing failures</strong> — exceptions thrown by a caller-supplied
-     *       deserializer (e.g. JSON parse errors) after a successful HTTP response was
-     *       received but before a typed value could be produced.</li>
-     * </ul>
+     * Transport failure — {@link java.io.IOException}, {@link InterruptedException}, or another
+     * error thrown by the underlying {@code HttpClient} before a complete response was received.
      *
      * @param cause the underlying exception
      */
     record NetworkFailure(Throwable cause) implements HttpError {}
+
+    /**
+     * The server answered successfully, but the caller-supplied deserializer could not turn the
+     * body into a value (for example, malformed JSON). Sending the request again usually does not
+     * help, unlike with a {@link NetworkFailure}.
+     *
+     * @param cause the exception thrown by the deserializer, or a {@link NullPointerException} if
+     *              it returned {@code null}
+     */
+    record DeserializationFailure(Throwable cause) implements HttpError {}
 }
