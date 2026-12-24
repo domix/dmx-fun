@@ -56,7 +56,8 @@ The site is served under the `/dmx-fun/` base path to match GitHub Pages.
 
 ### No `null` in the public API
 
-Every public type must be annotated with `@NullMarked` itself: there are no package-level annotations.
+Every public top-level type, except annotations, must be annotated with `@NullMarked`. It also covers
+the types nested inside; there are no package-level annotations.
 Return `Option<T>` instead of a nullable type; accept `@Nullable` parameters only when the absence is
 meaningful to the implementation.
 The choice of jspecify as the null-safety annotation library is documented in <a href={`${base}adr/adr-008-jspecify-null-safety`}>ADR-008 — jspecify (@NullMarked, @Nullable) for null safety</a>.
