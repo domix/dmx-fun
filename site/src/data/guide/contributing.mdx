@@ -56,7 +56,7 @@ The site is served under the `/dmx-fun/` base path to match GitHub Pages.
 
 ### No `null` in the public API
 
-All public methods must be annotated with `@NullMarked` (via the package-info or class-level annotation).
+Every public type must be annotated with `@NullMarked` itself: there are no package-level annotations.
 Return `Option<T>` instead of a nullable type; accept `@Nullable` parameters only when the absence is
 meaningful to the implementation.
 The choice of jspecify as the null-safety annotation library is documented in <a href={`${base}adr/adr-008-jspecify-null-safety`}>ADR-008 — jspecify (@NullMarked, @Nullable) for null safety</a>.
@@ -92,6 +92,30 @@ Test method names follow the pattern `<condition>_<expected outcome>`, written i
 @Test
 void emptyOption_mapReturnsNone() { ... }
 ```
+
+### Architecture rules
+
+The conventions that the compiler cannot check are tests in `:core:architecture`, written with
+[ArchUnit](https://www.archunit.org/). They read the compiled classes of every published module:
+
+```bash
+./gradlew :core:architecture:test
+```
+
+`ArchitectureTest` has the rules for every module, and `IntegrationFamiliesTest` those for one kind
+of class, such as the adapters or the Spring Boot auto-configurations. The full list is in
+<a href={`${base}adr/adr-026-architecture-rules`}>ADR-026 — Architecture rules checked with ArchUnit</a>.
+
+**When a rule fails**, the message names the class and the reason. Fix the class. If the convention
+really does not apply to it, add the exception to the rule, with a comment that says why.
+
+**To add a rule:**
+1. Write it in one of those two test classes, never inside a module, and check it against
+   `PRODUCTION_CLASSES`, which has the classes of every module.
+2. Explain the convention with `because(...)`. It is part of the failure message.
+3. Fix the existing violations, or name them as exceptions. Do not use `FreezingArchRule`.
+4. Break the convention on purpose and check that the rule fails.
+5. Add the rule to the table in ADR-026.
 
 ## Commit convention
 

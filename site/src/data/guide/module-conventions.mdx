@@ -57,8 +57,9 @@ include('frameworks:spring')
 
 The root `build.gradle` uses a `moduleMap` as the single source of truth for all submodules.
 Adding one entry here automatically wires the module into test-report aggregation, JaCoCo
-coverage aggregation, and the `aggregateJavadoc` task — no other changes to the root build file
-are needed.
+coverage aggregation, the `aggregateJavadoc` task, and the
+<a href={`${base}adr/adr-026-architecture-rules`}>architecture rules</a> — no other changes to the
+root build file are needed.
 
 ```groovy
 // build.gradle (root)
