@@ -1,6 +1,7 @@
 package dmx.fun.http;
 
 import dmx.fun.CheckedFunction;
+import dmx.fun.NonFatal;
 import dmx.fun.Result;
 import java.io.IOException;
 import java.net.http.HttpClient;
@@ -18,7 +19,8 @@ import org.jspecify.annotations.NullMarked;
  *
  * <p>Both network failures ({@link IOException}, {@link InterruptedException}) and
  * HTTP error status codes (4xx, 5xx) are surfaced as typed {@link HttpError} variants,
- * collapsing two separate failure modes into one:
+ * collapsing two separate failure modes into one. A body that cannot be deserialized has its
+ * own variant:
  *
  * <pre>{@code
  * DmxHttpClient client = DmxHttpClient.of(HttpClient.newHttpClient());
@@ -89,8 +91,14 @@ public final class DmxHttpClient {
     /**
      * Sends an HTTP request synchronously, then applies {@code deserializer} to the body.
      *
-     * <p>If the HTTP call succeeds but {@code deserializer} throws, the exception is wrapped
-     * in a {@link HttpError.NetworkFailure}.
+     * <p>If the HTTP call succeeds but {@code deserializer} throws an exception or returns
+     * {@code null}, the result is a {@link HttpError.DeserializationFailure}. Failures of the call
+     * itself are reported as in {@link #send(HttpRequest, HttpResponse.BodyHandler)}.
+     *
+     * <p>A fatal failure of {@code deserializer}, such as an {@link InterruptedException} or an
+     * {@link OutOfMemoryError} wrapped in another exception, is not returned: it is rethrown via
+     * {@link NonFatal#rethrowIfFatal(Throwable)}, which also sets the interrupt flag for an
+     * interruption.
      *
      * @param <T>          the raw body type produced by {@code bodyHandler}
      * @param <R>          the deserialized value type
@@ -108,7 +116,8 @@ public final class DmxHttpClient {
             try {
                 return Result.ok(deserializer.apply(body));
             } catch (Exception e) {
-                return Result.err(new HttpError.NetworkFailure(e));
+                NonFatal.rethrowIfFatal(e);
+                return Result.err(new HttpError.DeserializationFailure(e));
             }
         });
     }

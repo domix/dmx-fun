@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ⚠ Breaking changes
+
+- **`HttpError` has a new case, `DeserializationFailure`** (#615) in `fun-http`. When the deserializer
+  passed to `DmxHttpClient.send` throws or returns `null`, the error is now `DeserializationFailure`
+  instead of `NetworkFailure`, so a retry on network failures no longer repeats a request whose body
+  cannot be read. Migration: add the case to every exhaustive `switch` over `HttpError`, and check
+  code that expects `NetworkFailure` for these errors. A fatal failure in the deserializer, such as
+  an `InterruptedException`, is now rethrown.
+
 ### Added
 
 - **`LazyAssert` in `fun-assertj`** (#621). `isEvaluated` and `isNotEvaluated` check a `Lazy` without

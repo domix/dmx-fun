@@ -22,6 +22,7 @@
  *   <li>{@link dmx.fun.http.HttpError.ServerError} — 5xx responses</li>
  *   <li>{@link dmx.fun.http.HttpError.Timeout}     — {@link java.net.http.HttpTimeoutException}</li>
  *   <li>{@link dmx.fun.http.HttpError.NetworkFailure} — {@link java.io.IOException} / {@link InterruptedException}</li>
+ *   <li>{@link dmx.fun.http.HttpError.DeserializationFailure} — the deserializer could not read the body</li>
  * </ul>
  */
 module dmx.fun.http {

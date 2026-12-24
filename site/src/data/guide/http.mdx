@@ -1,6 +1,6 @@
 ---
 title: "HTTP Client Integration — Developer Guide"
-description: "How to use fun-http: a java.net.http.HttpClient wrapper that returns Result<T, HttpError> instead of throwing exceptions, with typed error categories for 4xx, 5xx, timeouts, and network failures."
+description: "How to use fun-http: a java.net.http.HttpClient wrapper that returns Result<T, HttpError> instead of throwing exceptions, with typed error categories for 4xx, 5xx, timeouts, network failures, and bodies that cannot be deserialized."
 order: 22
 h1: "HTTP Client Integration"
 ---
@@ -45,7 +45,7 @@ implementation 'codes.domix:fun-http:VERSION'
 
 ## `HttpError` hierarchy
 
-All failure cases are represented as a sealed interface with four record variants,
+All failure cases are represented as a sealed interface with five record variants,
 enabling exhaustive pattern matching:
 
 ```java
@@ -53,12 +53,14 @@ public sealed interface HttpError
     permits HttpError.ClientError,
             HttpError.ServerError,
             HttpError.Timeout,
-            HttpError.NetworkFailure {
+            HttpError.NetworkFailure,
+            HttpError.DeserializationFailure {
 
     record ClientError(int statusCode, HttpResponse<?> response) implements HttpError {}
     record ServerError(int statusCode, HttpResponse<?> response) implements HttpError {}
     record Timeout(HttpTimeoutException cause)                   implements HttpError {}
     record NetworkFailure(Throwable cause)                       implements HttpError {}
+    record DeserializationFailure(Throwable cause)               implements HttpError {}
 }
 ```
 
@@ -67,7 +69,11 @@ public sealed interface HttpError
 | `ClientError` | Response status 400–499 |
 | `ServerError` | Response status 500–599 |
 | `Timeout` | `HttpTimeoutException` thrown by `HttpClient` |
-| `NetworkFailure` | `IOException` or `InterruptedException` |
+| `NetworkFailure` | `IOException` or `InterruptedException` thrown by `HttpClient` |
+| `DeserializationFailure` | The server answered, but the deserializer threw or returned `null` |
+
+`NetworkFailure` and `Timeout` may go away if you retry. A `DeserializationFailure`
+usually will not: the server answered, and the same body will fail again.
 
 > **Status mapping note** — 2xx and 3xx responses become `Result.ok(body)`. The
 > `HttpClient` follows redirects by default; if you configure
@@ -107,7 +113,7 @@ Result<String, HttpError> result = client.send(request, BodyHandlers.ofString())
 ### With deserializer — `send(request, bodyHandler, deserializer)`
 
 Apply a `CheckedFunction<T, R>` to the response body when the call succeeds.
-Deserialization exceptions are automatically wrapped in `NetworkFailure`:
+An exception from the deserializer becomes a `DeserializationFailure`:
 
 ```java
 Result<Order, HttpError> result = client.send(
@@ -125,10 +131,14 @@ client.send(request, BodyHandlers.ofString())
         try {
             return Result.ok(objectMapper.readValue(body, Order.class));
         } catch (Exception e) {
-            return Result.err(new HttpError.NetworkFailure(e));
+            NonFatal.rethrowIfFatal(e);
+            return Result.err(new HttpError.DeserializationFailure(e));
         }
     });
 ```
+
+A fatal failure inside the deserializer, such as an `InterruptedException`, is rethrown
+instead of returned, with the thread's interrupt flag set.
 
 ## Asynchronous requests — `sendAsync`
 
@@ -162,6 +172,7 @@ switch (result) {
             case HttpError.ServerError  e -> log.error("5xx {}", e.statusCode());
             case HttpError.Timeout      e -> log.warn("timed out", e.cause());
             case HttpError.NetworkFailure e -> log.error("transport failure", e.cause());
+            case HttpError.DeserializationFailure e -> log.error("unreadable body", e.cause());
         };
 }
 ```
