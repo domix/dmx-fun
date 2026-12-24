@@ -11,9 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Even coverage: the types that the core has are now supported where the integrations had left them
 out. `Either` works in Spring MVC, WebFlux and Reactor, `Validated` in Quarkus transactions,
-`NonEmptySet` and `NonEmptyMap` in JSON-B and JAXB, and `Lazy` in the AssertJ assertions. The four
-main types share the same combinator names. One change is breaking, and three change behaviour:
-see #615, #616, #619 and #696 below.
+`NonEmptySet` and `NonEmptyMap` in JSON-B and JAXB, and `Lazy` in the AssertJ assertions.
+Operations that the main types have in common now have the same names. One change is breaking,
+and three change behaviour: see #615, #616, #619 and #696 below.
 
 ### ⚠ Breaking changes
 

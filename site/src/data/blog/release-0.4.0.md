@@ -1,6 +1,6 @@
 ---
 title: "dmx-fun 0.4.0 — Even Coverage"
-description: "0.4.0 brings every core type to the integrations that had left it out: Either in Spring MVC, WebFlux and Reactor, Validated in Quarkus transactions, NonEmptySet and NonEmptyMap in JSON-B and JAXB, and Lazy in AssertJ. The four main types now share the same combinator names."
+description: "0.4.0 brings every core type to the integrations that had left it out: Either in Spring MVC, WebFlux and Reactor, Validated in Quarkus transactions, NonEmptySet and NonEmptyMap in JSON-B and JAXB, and Lazy in AssertJ. Operations that the main types have in common now have the same names."
 pubDate: 2026-12-24
 author: "domix"
 authorImage: "https://gravatar.com/avatar/797a8fc41feef42d4bc41aff8cecb986d6f3fbbc157e49a65b2d5a5b6cd42640?s=200"
@@ -15,8 +15,8 @@ imageCredit:
 ---
 
 `dmx-fun 0.4.0` is out. Its theme is even coverage: a type that exists in the core should work
-in every integration where it makes sense, and the main types should use the same names for the
-same operations.
+in every integration where it makes sense, and an operation that several types have should have
+the same name in all of them.
 
 Before this release, `Either` was a core type that Spring did not know how to return, `Validated`
 could not decide a Quarkus transaction, and `NonEmptySet` had a Jackson serializer but no JSON-B
@@ -28,8 +28,9 @@ adapter. 0.4.0 closes those gaps.
 
 ### `HttpError` has a new case
 
-This is the one breaking change. When the deserializer passed to `DmxHttpClient.send` throws or
-returns `null`, the error is now `DeserializationFailure` instead of `NetworkFailure`:
+This is the one breaking change. When the deserializer passed to `DmxHttpClient.send` throws a
+non-fatal exception or returns `null`, the error is now `DeserializationFailure` instead of
+`NetworkFailure`:
 
 ```java
 String message = switch (error) {
@@ -43,14 +44,17 @@ String message = switch (error) {
 
 A retry on network failures used to repeat a request whose body could never be read. Add the
 case to every exhaustive `switch` over `HttpError`, and check the code that expected a
-`NetworkFailure` for these errors.
+`NetworkFailure` for these errors. A fatal failure in the deserializer, such as an
+`InterruptedException`, is rethrown and is not an `HttpError` at all.
 
 ### Three behaviour changes
 
 - **`fun-observation` and `fun-tracing` rethrow fatal throwables.** `DmxObservation`,
   `DmxObserved`, `DmxTracing` and `DmxTraced` returned an `OutOfMemoryError` or an
   `InterruptedException` as a `Failure`. They now record the failure, close the observation or
-  span, and rethrow it, as `fun-micrometer` does since 0.3.1.
+  span, and rethrow it, as `fun-micrometer` does since 0.3.1. A fatal `Error` propagates as is.
+  An `InterruptedException` surfaces as a `CompletionException` whose cause is the original, with
+  the thread's interrupt flag set.
 - **Spring MVC unwraps `Either`.** An application with `fun-spring-boot` and the Jackson module
   used to respond 200 with `{"right": ...}` or `{"left": ...}`. It now responds 200 with the right
   value or 422 with the left one. `dmx.fun.mvc.either-handler.enabled=false` keeps the old
@@ -68,7 +72,7 @@ and Spring Boot 3.3 and 3.4 are no longer tested.
 
 ## `Either` in the web layer
 
-A controller can return an `Either`, and so can a WebFlux handler:
+A Spring MVC controller can return an `Either`:
 
 ```java
 @GetMapping("/orders/{id}")
@@ -78,8 +82,17 @@ Either<OrderProblem, Order> find(@PathVariable String id) {
 ```
 
 `Either` is neutral, so a `Left` is not necessarily an error:
-`dmx.fun.mvc.either-handler.left-status` sets another status. `WebfluxFun.fromEither` and
-`WebfluxEntity.fromEither` follow the same convention, and an empty `Mono` responds 404.
+`dmx.fun.mvc.either-handler.left-status` sets another status.
+
+WebFlux does not unwrap the return value. There you convert a `Mono<Either<L, R>>` yourself, with
+`WebfluxFun.fromEither` in a functional handler or `WebfluxEntity.fromEither` in a controller.
+They follow the same convention, and an empty `Mono` responds 404:
+
+```java
+Mono<ServerResponse> find(ServerRequest request) {
+    return WebfluxFun.fromEither(orders.find(request.pathVariable("id")));
+}
+```
 
 In `fun-reactor`, `ReactorFun.toMono(either, leftMapper)` turns a `Left` into an error signal,
 and `toMonoEither` turns an error signal or an empty `Mono` into a `Left`.
@@ -97,16 +110,17 @@ details.
 
 ---
 
-## The same names everywhere
+## The same names for the same operations
 
 `Option`, `Result`, `Try` and `Validated` grew up at different times, and it showed: an operation
 had one name in a type and another, or none, in the next. Now:
 
-- `Result` and `Try` have `zipWith`, `map2` and `map3`.
+- `Result` and `Try` have `zipWith`, `map2` and `map3`, as `Option` did. `Validated` does not: it
+  accumulates errors, so it keeps `combine`, which takes the function that merges them.
 - `Try` has `peek` and `peekError`, which do the same as `onSuccess` and `onFailure`.
 - `Validated` has `recover`, `recoverWith` and `orElse`.
-- `NonEmptyList` has `flatMap`, `filter` and `sequenceOption`, as `NonEmptySet` and `NonEmptyMap`
-  already did.
+- `NonEmptyList` has `filter` and `sequenceOption`, as `NonEmptySet` and `NonEmptyMap` already
+  did. It also has `flatMap`, which never gives an empty list.
 - `Lazy` has `zip`, `zipWith` and `sequence`. Nothing is evaluated until the result is.
 
 No existing method was removed or renamed.
