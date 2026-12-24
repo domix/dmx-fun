@@ -57,6 +57,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **JSON-B adapters registered with `DmxFunJsonbAdapters.all()` are applied** (#687) to values
+  written on their own, in a list or inside another dmx-fun value. Yasson ignored them: an `Option`
+  was written with its internal properties, and a `Result` failed. The adapters now implement
+  `JsonbAdapter` for the raw types, such as `Option` instead of `Option<?>`. A field such as
+  `Option<String>` still needs `@JsonbTypeAdapter`, as the guide now explains.
 - **`Lazy.get()` restores the interrupt flag on every call** (#624). A `Lazy` built from one that
   failed with an `InterruptedException`, for example with `map`, `flatMap` or `fromFuture`, set the
   flag only on the first call. It is now also set when the supplier throws a `RuntimeException`

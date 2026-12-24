@@ -16,13 +16,14 @@ import org.jspecify.annotations.NullMarked;
  * </ul>
  */
 @NullMarked
-public final class ValidatedJsonbAdapter implements JsonbAdapter<Validated<?, ?>, Map<String, Object>> {
+@SuppressWarnings("rawtypes")
+public final class ValidatedJsonbAdapter implements JsonbAdapter<Validated, Map<String, Object>> {
 
     /** Creates a new instance. */
     public ValidatedJsonbAdapter() {}
 
     @Override
-    public Map<String, Object> adaptToJson(Validated<?, ?> obj) throws Exception {
+    public Map<String, Object> adaptToJson(Validated obj) throws Exception {
         var map = new LinkedHashMap<String, Object>();
         if (obj.isValid()) {
             map.put("valid", obj.get());
@@ -33,7 +34,7 @@ public final class ValidatedJsonbAdapter implements JsonbAdapter<Validated<?, ?>
     }
 
     @Override
-    public Validated<?, ?> adaptFromJson(Map<String, Object> obj) throws Exception {
+    public Validated adaptFromJson(Map<String, Object> obj) throws Exception {
         if (obj.containsKey("valid") && obj.containsKey("invalid")) {
             throw new IllegalArgumentException("Ambiguous Validated JSON: both 'valid' and 'invalid' keys present");
         }
