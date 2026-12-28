@@ -26,6 +26,11 @@ and three change behaviour: see #615, #616, #619 and #696 below.
 
 ### Added
 
+- **Names for `Guard`** (#507). `named("username")` gives a guard a name for logs and metrics, `name()`
+  returns it, and `isNamed()` tells whether there is one. `withMessage`, `mapMessages`, `negate`,
+  `contramap` and `narrow` keep the name; a composition such as `and` or `allOf` starts without one.
+  `checkToTry` and the `GuardAssert` failure messages include the name. A class that implements `Guard`
+  and already has a `String name()` method now overrides this one.
 - **`LazyAssert` in `fun-assertj`** (#621). `isEvaluated` and `isNotEvaluated` check a `Lazy` without
   evaluating it; `hasValue`, `hasValueSatisfying` and `failsWith` evaluate it if needed.
 - **JSON-B and JAXB adapters for `NonEmptySet` and `NonEmptyMap`** (#620) in `fun-jakarta-jaxb`.
