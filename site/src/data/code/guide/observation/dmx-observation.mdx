@@ -3,6 +3,7 @@ fileName: 'DmxObservation usage'
 ---
 
 ```java
+import dmx.fun.Guard;
 import dmx.fun.Result;
 import dmx.fun.Try;
 import dmx.fun.observation.DmxObservation;
@@ -24,6 +25,10 @@ result
 Result<User, Throwable> user = dmx.observeResult("db.user.find",
     () -> userRepo.findById(id)
 );
+
+// Observe a Guard — an invalid value is tagged outcome=failure
+Guard<String> username = Guard.of(s -> !s.isBlank(), "must not be blank");
+var checked = dmx.observeGuard("signup.username", username, input);
 ```
 
 **Signals recorded for each call (dispatched through registered `ObservationHandler`s):**

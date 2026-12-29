@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Guard instrumentation in `fun-micrometer` and `fun-observation`** (#521).
+  `DmxMicrometer.recordGuard(name, tags, guard, value)` counts valid and invalid results in
+  `{name}.count`, and `DmxObservation.observeGuard(name, guard, value)` opens an observation around
+  the check. Both use the `outcome` tag and return the `Validated` unchanged; an invalid value is not
+  marked as error. `DmxMetered` and `DmxObserved` have the same methods.
+
 ## [0.4.0] - 2026-12-24
 
 Even coverage: the types that the core has are now supported where the integrations had left them

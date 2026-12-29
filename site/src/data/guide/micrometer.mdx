@@ -39,6 +39,10 @@ Try-only metric:
 |---|---|---|
 | `{name}.failure` | Counter | `exception=<label>` + your custom tags (emitted on `recordTry` failure only) |
 
+`recordGuard` checks a value against a `Guard` and records only `{name}.count`, with
+`outcome=failure` when the value is invalid. The guard's error messages are not recorded, since
+they can contain the value.
+
 The `outcome` tag lets you calculate the error rate with a simple PromQL ratio.
 The `exception` tag on `{name}.failure` pinpoints which failure category is causing failures
 without needing to dig into logs.
@@ -92,7 +96,7 @@ classifier is clearer and requires no global configuration.
 ## `DmxMicrometer`
 
 The primary entry point. Create one instance per `MeterRegistry` (typically application-scoped)
-and call `recordTry` or `recordResult` at each instrumentation point.
+and call `recordTry`, `recordResult` or `recordGuard` at each instrumentation point.
 
 <DmxMicrometer/>
 

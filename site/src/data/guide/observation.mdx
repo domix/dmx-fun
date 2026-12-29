@@ -55,6 +55,10 @@ registered `ObservationHandler`s:
 | `exception=<label>` | On failure — low-cardinality key on both metric and span |
 | Observation marked as error | On failure — recorded via `observation.error(cause)` |
 
+`observeGuard` checks a value against a `Guard`. An invalid value is an expected result, so it is
+tagged `outcome=failure` without an `exception` key, and the observation is not marked as error. The
+guard's error messages are not recorded, since they can contain the value.
+
 The observation is always stopped before the method returns, even when the
 supplier throws.
 
@@ -113,7 +117,7 @@ excessive entries in Prometheus, Zipkin, Jaeger, and similar backends.
 ## `DmxObservation`
 
 The primary entry point. Create one instance per `ObservationRegistry` (typically
-application-scoped) and call `observeTry` or `observeResult` at each
+application-scoped) and call `observeTry`, `observeResult` or `observeGuard` at each
 instrumentation point.
 
 <DmxObservationSnippet/>

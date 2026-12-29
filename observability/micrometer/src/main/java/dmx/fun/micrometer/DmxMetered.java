@@ -1,8 +1,11 @@
 package dmx.fun.micrometer;
 
 import dmx.fun.CheckedSupplier;
+import dmx.fun.Guard;
+import dmx.fun.NonEmptyList;
 import dmx.fun.Result;
 import dmx.fun.Try;
+import dmx.fun.Validated;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import java.util.Objects;
@@ -113,6 +116,20 @@ public final class DmxMetered {
      */
     public <V> Result<V, Throwable> recordResult(CheckedSupplier<V> supplier) {
         return requireMicrometer().recordResult(name, tags, supplier);
+    }
+
+    /**
+     * Checks {@code value} against {@code guard} and counts the outcome.
+     *
+     * @param <T> the type of the value to check
+     * @param guard the guard to apply; must not be null
+     * @param value the value to check
+     * @return the result of {@link Guard#check(Object) guard.check(value)}
+     * @throws IllegalStateException if {@link #registry} was not set
+     * @see DmxMicrometer#recordGuard
+     */
+    public <T> Validated<NonEmptyList<String>, T> recordGuard(Guard<T> guard, T value) {
+        return requireMicrometer().recordGuard(name, tags, guard, value);
     }
 
     private DmxMicrometer requireMicrometer() {

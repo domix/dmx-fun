@@ -1,5 +1,6 @@
 package dmx.fun.micrometer;
 
+import dmx.fun.Guard;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -350,5 +351,58 @@ class DmxMicrometerTest {
 
         assertThatThrownBy(() -> dmx.recordResult("op", Tags.empty(), () -> { throw overflow; }))
             .isSameAs(overflow);
+    }
+
+    // ── recordGuard ────────────────────────────────────────────────────────────
+
+    private static final Guard<String> notBlank = Guard.of(s -> !s.isBlank(), "must not be blank");
+
+    @Test
+    void recordGuard_valid_returnsValueAndCountsSuccess() {
+        var result = dmx.recordGuard("signup.username", Tags.of("source", "web"), notBlank, "ana");
+
+        assertThat(result).isValid().containsValue("ana");
+        assertThat(registry.get("signup.username.count")
+            .tags("source", "web", "outcome", "success").counter().count()).isEqualTo(1.0);
+        assertThat(registry.find("signup.username.count").tag("outcome", "failure").counter()).isNull();
+    }
+
+    @Test
+    void recordGuard_invalid_returnsErrorsAndCountsFailure() {
+        var result = dmx.recordGuard("signup.username", Tags.empty(), notBlank, " ");
+
+        assertThat(result).isInvalid();
+        assertThat(result.getError().toList()).containsExactly("must not be blank");
+        assertThat(registry.get("signup.username.count")
+            .tag("outcome", "failure").counter().count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void recordGuard_recordsOnlyTheCounter() {
+        dmx.recordGuard("op", Tags.empty(), notBlank, " ");
+
+        assertThat(registry.getMeters())
+            .extracting(meter -> meter.getId().getName())
+            .containsExactly("op.count");
+    }
+
+    @Test
+    void recordGuard_throwingGuard_propagatesWithoutCounting() {
+        var failure = new IllegalStateException("boom");
+
+        assertThatThrownBy(() -> dmx.recordGuard("op", Tags.empty(), Guard.<String>of(_ -> {
+            throw failure;
+        }, "unused"), "x")).isSameAs(failure);
+        assertThat(registry.getMeters()).isEmpty();
+    }
+
+    @Test
+    void recordGuard_nullArguments_throwNullPointerException() {
+        assertThatThrownBy(() -> dmx.recordGuard(null, Tags.empty(), notBlank, "x"))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("name");
+        assertThatThrownBy(() -> dmx.recordGuard("op", null, notBlank, "x"))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("tags");
+        assertThatThrownBy(() -> dmx.recordGuard("op", Tags.empty(), null, "x"))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("guard");
     }
 }

@@ -1,13 +1,17 @@
 package dmx.fun.observation;
 
 import dmx.fun.CheckedSupplier;
+import dmx.fun.Guard;
+import dmx.fun.NonEmptyList;
 import dmx.fun.NonFatal;
 import dmx.fun.Result;
 import dmx.fun.Try;
+import dmx.fun.Validated;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -34,6 +38,9 @@ import org.jspecify.annotations.NullMarked;
  *       (failure only).</li>
  *   <li>Observation marked as error via {@link Observation#error} (failure only).</li>
  * </ul>
+ *
+ * <p>For {@link #observeGuard}, an invalid value is an expected result: it sets
+ * {@code outcome=failure} without an {@code exception} key or an error.
  *
  * <h2>Exception key cardinality</h2>
  * <p>By default the {@code exception} key uses {@code getClass().getSimpleName()}, which is
@@ -143,6 +150,10 @@ public final class DmxObservation {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(supplier, "supplier");
 
+        return observe(name, supplier, _ -> true);
+    }
+
+    private <V> Try<V> observe(String name, CheckedSupplier<V> supplier, Predicate<V> isSuccess) {
         var observation = Observation
             .createNotStarted(name, registry)
             .start();
@@ -152,7 +163,8 @@ public final class DmxObservation {
             try (var _ = observation.openScope()) {
                 result = Try.of(supplier);
                 result
-                    .onSuccess(_ -> observation.lowCardinalityKeyValue(OUTCOME_KEY, OUTCOME_SUCCESS))
+                    .onSuccess(value -> observation.lowCardinalityKeyValue(
+                        OUTCOME_KEY, isSuccess.test(value) ? OUTCOME_SUCCESS : OUTCOME_FAILURE))
                     .onFailure(cause -> {
                         observation.lowCardinalityKeyValue(OUTCOME_KEY, OUTCOME_FAILURE);
                         observation.lowCardinalityKeyValue(EXCEPTION_KEY, exceptionClassifier.apply(cause));
@@ -185,5 +197,34 @@ public final class DmxObservation {
     public <V> Result<V, Throwable> observeResult(String name, CheckedSupplier<V> supplier) {
         return observeTry(name, supplier)
             .toResult();
+    }
+
+    /**
+     * Checks {@code value} against {@code guard} inside a new {@link Observation} named
+     * {@code name}.
+     *
+     * <p>The observation is tagged with {@code outcome=success} when the value is valid and
+     * {@code outcome=failure} when it is not. An invalid value does not mark the observation as
+     * error, and the guard's error messages are not recorded, since they can contain the value.
+     * If the guard throws, the failure is recorded as in {@link #observeTry} and the exception
+     * propagates. The observation is always stopped before this method returns.
+     *
+     * @param <T>   the type of the value to check
+     * @param name  the observation name; must not be {@code null}
+     * @param guard the guard to apply; must not be {@code null}
+     * @param value the value to check
+     * @return the result of {@link Guard#check(Object) guard.check(value)}
+     */
+    public <T> Validated<NonEmptyList<String>, T> observeGuard(String name, Guard<T> guard, T value) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(guard, "guard");
+
+        return observe(name, () -> guard.check(value), Validated::isValid)
+            .getOrThrow(cause -> switch (cause) {
+                case RuntimeException e -> e;
+                case Error e            -> throw e;
+                // Not reachable from plain Java: check() declares no checked exceptions.
+                default                 -> new IllegalStateException(cause);
+            });
     }
 }

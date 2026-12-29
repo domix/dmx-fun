@@ -1,5 +1,6 @@
 package dmx.fun.observation;
 
+import dmx.fun.Guard;
 import io.micrometer.observation.tck.TestObservationRegistry;
 import io.micrometer.observation.tck.TestObservationRegistryAssert;
 import java.io.IOException;
@@ -124,5 +125,28 @@ class DmxObservedTest {
         assertThatThrownBy(() -> DmxObserved.of("op").exceptionClassifier(null))
             .isInstanceOf(NullPointerException.class)
             .hasMessageContaining("exceptionClassifier");
+    }
+
+    // ── observeGuard ───────────────────────────────────────────────────────────
+
+    @Test
+    void observeGuard_recordsObservation() {
+        var result = DmxObserved.of("op")
+            .registry(registry)
+            .observeGuard(Guard.<Integer>of(n -> n > 0, "must be positive"), 1);
+
+        assertThat(result).isValid();
+        TestObservationRegistryAssert
+            .assertThat(registry)
+            .hasObservationWithNameEqualTo("op")
+            .that()
+            .hasLowCardinalityKeyValue("outcome", "success");
+    }
+
+    @Test
+    void observeGuard_withoutRegistry_throwsIllegalState() {
+        assertThatThrownBy(() ->
+            DmxObserved.of("op").observeGuard(Guard.<Integer>of(n -> n > 0, "must be positive"), 1)
+        ).isInstanceOf(IllegalStateException.class);
     }
 }

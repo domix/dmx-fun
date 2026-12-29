@@ -1,5 +1,6 @@
 package dmx.fun.observation;
 
+import dmx.fun.Guard;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.tck.TestObservationRegistry;
@@ -335,5 +336,69 @@ class DmxObservationTest {
         assertThatThrownBy(() -> DmxObservation.of(registry, null))
             .isInstanceOf(NullPointerException.class)
             .hasMessageContaining("exceptionClassifier");
+    }
+
+    // ── observeGuard ───────────────────────────────────────────────────────────
+
+    private static final Guard<String> notBlank = Guard.of(s -> !s.isBlank(), "must not be blank");
+
+    @Test
+    void observeGuard_valid_returnsValueAndTagsSuccess() {
+        var result = dmx.observeGuard("signup.username", notBlank, "ana");
+
+        assertThat(result).isValid().containsValue("ana");
+        TestObservationRegistryAssert
+            .assertThat(registry)
+            .hasObservationWithNameEqualTo("signup.username")
+            .that()
+            .hasLowCardinalityKeyValue("outcome", "success")
+            .hasBeenStopped();
+    }
+
+    @Test
+    void observeGuard_invalid_tagsFailureWithoutError() {
+        var result = dmx.observeGuard("signup.username", notBlank, " ");
+
+        assertThat(result).isInvalid();
+        TestObservationRegistryAssert
+            .assertThat(registry)
+            .hasObservationWithNameEqualTo("signup.username")
+            .that()
+            .hasLowCardinalityKeyValue("outcome", "failure")
+            .doesNotHaveLowCardinalityKeyValueWithKey("exception")
+            .doesNotHaveError()
+            .hasBeenStopped();
+    }
+
+    @Test
+    void observeGuard_throwingGuard_marksErrorAndPropagates() {
+        var failure = new IllegalStateException("boom");
+
+        assertThatThrownBy(() -> dmx.observeGuard("op", Guard.<String>of(_ -> { throw failure; }, "unused"), "x"))
+            .isSameAs(failure);
+        TestObservationRegistryAssert
+            .assertThat(registry)
+            .hasObservationWithNameEqualTo("op")
+            .that()
+            .hasLowCardinalityKeyValue("outcome", "failure")
+            .hasLowCardinalityKeyValue("exception", "IllegalStateException")
+            .hasError(failure)
+            .hasBeenStopped();
+    }
+
+    @Test
+    void observeGuard_fatalError_isRethrown() {
+        var overflow = new StackOverflowError("deep");
+
+        assertThatThrownBy(() -> dmx.observeGuard("op", Guard.<String>of(_ -> { throw overflow; }, "unused"), "x"))
+            .isSameAs(overflow);
+    }
+
+    @Test
+    void observeGuard_nullArguments_throwNullPointerException() {
+        assertThatThrownBy(() -> dmx.observeGuard(null, notBlank, "x"))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("name");
+        assertThatThrownBy(() -> dmx.observeGuard("op", null, "x"))
+            .isInstanceOf(NullPointerException.class).hasMessageContaining("guard");
     }
 }
