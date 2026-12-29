@@ -219,7 +219,7 @@ public final class DmxObservation {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(guard, "guard");
 
-        return observe(name, () -> guard.check(value), Validated::isValid)
+        return observe(name, () -> Objects.requireNonNull(guard.check(value), "guard returned null"), Validated::isValid)
             .getOrThrow(cause -> switch (cause) {
                 case RuntimeException e -> e;
                 case Error e            -> throw e;

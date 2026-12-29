@@ -360,6 +360,7 @@ class DmxObservationTest {
         var result = dmx.observeGuard("signup.username", notBlank, " ");
 
         assertThat(result).isInvalid();
+        assertThat(result.getError().toList()).containsExactly("must not be blank");
         TestObservationRegistryAssert
             .assertThat(registry)
             .hasObservationWithNameEqualTo("signup.username")
@@ -387,11 +388,35 @@ class DmxObservationTest {
     }
 
     @Test
-    void observeGuard_fatalError_isRethrown() {
+    void observeGuard_fatalError_isRecordedAndRethrown() {
         var overflow = new StackOverflowError("deep");
 
         assertThatThrownBy(() -> dmx.observeGuard("op", Guard.<String>of(_ -> { throw overflow; }, "unused"), "x"))
             .isSameAs(overflow);
+        TestObservationRegistryAssert
+            .assertThat(registry)
+            .hasObservationWithNameEqualTo("op")
+            .that()
+            .hasLowCardinalityKeyValue("outcome", "failure")
+            .hasLowCardinalityKeyValue("exception", "StackOverflowError")
+            .hasError(overflow)
+            .hasBeenStopped();
+    }
+
+    @Test
+    void observeGuard_guardReturningNull_isRecordedAsFailure() {
+        Guard<String> broken = _ -> null;
+
+        assertThatThrownBy(() -> dmx.observeGuard("op", broken, "x"))
+            .isInstanceOf(NullPointerException.class)
+            .hasMessage("guard returned null");
+        TestObservationRegistryAssert
+            .assertThat(registry)
+            .hasObservationWithNameEqualTo("op")
+            .that()
+            .hasLowCardinalityKeyValue("outcome", "failure")
+            .hasLowCardinalityKeyValue("exception", "NullPointerException")
+            .hasBeenStopped();
     }
 
     @Test

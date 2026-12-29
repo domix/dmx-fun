@@ -40,3 +40,6 @@ var checked = dmx.observeGuard("signup.username", username, input);
 | `outcome=success\|failure` | Always — low-cardinality key on both metric and span |
 | `exception=<SimpleClassName>` | On failure — low-cardinality key on both metric and span |
 | Observation marked as error | On failure |
+
+For `observeGuard`, an invalid value sets `outcome=failure` only. The `exception` key and the error
+are recorded if the guard throws.
