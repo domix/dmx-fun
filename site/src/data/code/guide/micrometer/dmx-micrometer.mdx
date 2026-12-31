@@ -3,6 +3,7 @@ fileName: 'DmxMicrometer usage'
 ---
 
 ```java
+import dmx.fun.Guard;
 import dmx.fun.Result;
 import dmx.fun.Try;
 import dmx.fun.micrometer.DmxMicrometer;
@@ -29,6 +30,10 @@ Result<User, Throwable> user = dmx.recordResult(
     Tags.of("table", "users"),
     () -> userRepo.findById(id)
 );
+
+// Count how often a Guard passes or fails
+Guard<String> username = Guard.of(s -> !s.isBlank(), "must not be blank");
+var checked = dmx.recordGuard("signup.username", Tags.empty(), username, input);
 ```
 
 **Metrics recorded for each call:**
@@ -38,3 +43,5 @@ Result<User, Throwable> user = dmx.recordResult(
 | `{name}.count` | Counter | `outcome=success\|failure` + custom tags |
 | `{name}.duration` | Timer | `outcome=success\|failure` + custom tags |
 | `{name}.failure` | Counter | Try-only: `exception=<ClassName>` + custom tags (emitted on `recordTry` failure only) |
+
+`recordGuard` records only `{name}.count`.

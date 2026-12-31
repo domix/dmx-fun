@@ -1,8 +1,11 @@
 package dmx.fun.observation;
 
 import dmx.fun.CheckedSupplier;
+import dmx.fun.Guard;
+import dmx.fun.NonEmptyList;
 import dmx.fun.Result;
 import dmx.fun.Try;
+import dmx.fun.Validated;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.Objects;
 import java.util.function.Function;
@@ -106,6 +109,21 @@ public final class DmxObserved {
     public <V> Result<V, Throwable> observeResult(CheckedSupplier<V> supplier) {
         return requireObservation()
             .observeResult(name, supplier);
+    }
+
+    /**
+     * Checks {@code value} against {@code guard} inside a new observation.
+     *
+     * @param <T>   the type of the value to check
+     * @param guard the guard to apply; must not be {@code null}
+     * @param value the value to check
+     * @return the result of {@link Guard#check(Object) guard.check(value)}
+     * @throws IllegalStateException if {@link #registry} was not set
+     * @see DmxObservation#observeGuard
+     */
+    public <T> Validated<NonEmptyList<String>, T> observeGuard(Guard<T> guard, T value) {
+        return requireObservation()
+            .observeGuard(name, guard, value);
     }
 
     private DmxObservation requireObservation() {

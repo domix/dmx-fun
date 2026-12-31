@@ -1,5 +1,6 @@
 package dmx.fun.micrometer;
 
+import dmx.fun.Guard;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -126,5 +127,26 @@ class DmxMeteredTest {
         assertThatThrownBy(() -> DmxMetered.of("op").exceptionClassifier(null))
             .isInstanceOf(NullPointerException.class)
             .hasMessageContaining("exceptionClassifier");
+    }
+
+    // ── recordGuard ────────────────────────────────────────────────────────────
+
+    @Test
+    void recordGuard_recordsNameAndTags() {
+        var result = DmxMetered.of("op")
+            .tags(Tags.of("service", "payments"))
+            .registry(registry)
+            .recordGuard(Guard.<Integer>of(n -> n > 0, "must be positive"), -1);
+
+        assertThat(result).isInvalid();
+        assertThat(registry.get("op.count")
+            .tags("service", "payments", "outcome", "failure").counter().count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void recordGuard_withoutRegistry_throwsIllegalState() {
+        assertThatThrownBy(() ->
+            DmxMetered.of("op").recordGuard(Guard.<Integer>of(n -> n > 0, "must be positive"), 1)
+        ).isInstanceOf(IllegalStateException.class);
     }
 }

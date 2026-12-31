@@ -1,9 +1,12 @@
 package dmx.fun.micrometer;
 
 import dmx.fun.CheckedSupplier;
+import dmx.fun.Guard;
+import dmx.fun.NonEmptyList;
 import dmx.fun.NonFatal;
 import dmx.fun.Result;
 import dmx.fun.Try;
+import dmx.fun.Validated;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
@@ -33,6 +36,8 @@ import org.jspecify.annotations.NullMarked;
  *   <li>{@code {name}.duration} — Timer tagged with {@code outcome=success|failure}</li>
  *   <li>{@code {name}.failure} — Counter tagged with {@code exception=<label>} (on failure only)</li>
  * </ul>
+ *
+ * <p>{@link #recordGuard} records only {@code {name}.count}.
  *
  * <h2>Exception tag cardinality</h2>
  * <p>By default the {@code exception} tag uses {@code getClass().getSimpleName()}, which is
@@ -173,5 +178,33 @@ public final class DmxMicrometer {
      */
     public <V> Result<V, Throwable> recordResult(String name, Tags tags, CheckedSupplier<V> supplier) {
         return recordTry(name, tags, supplier).toResult();
+    }
+
+    /**
+     * Checks {@code value} against {@code guard} and counts the outcome under {@code name}.
+     *
+     * <p>Only {@code {name}.count} is recorded, tagged with {@code outcome=success} when the value
+     * is valid and {@code outcome=failure} when it is not. The guard's error messages are not
+     * recorded, since they can contain the value. An exception thrown by the guard propagates
+     * without being counted.
+     *
+     * @param <T> the type of the value to check
+     * @param name the base metric name; must not be null
+     * @param tags additional tags to attach to the metric; must not be null
+     * @param guard the guard to apply; must not be null
+     * @param value the value to check
+     * @return the result of {@link Guard#check(Object) guard.check(value)}
+     */
+    public <T> Validated<NonEmptyList<String>, T> recordGuard(String name, Tags tags, Guard<T> guard, T value) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(tags, "tags");
+        Objects.requireNonNull(guard, "guard");
+
+        var result = guard.check(value);
+        Counter.builder(name + ".count")
+            .tags(tags.and("outcome", result.isValid() ? "success" : "failure"))
+            .register(registry)
+            .increment();
+        return result;
     }
 }
